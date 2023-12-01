@@ -1,0 +1,162 @@
+"""Acquisition function parameter class and optimization
+"""
+
+#                                                                       Modules
+# =============================================================================
+
+# Standard
+from dataclasses import dataclass
+import logging
+from typing import Any
+
+# Third-party
+import scipy
+import numpy as np
+import torch
+
+#                                                          Authorship & Credits
+# =============================================================================
+__author__ = 'Leo Guo (L.L.Guo@tudelft.nl)'
+__credits__ = ['Leo Guo']
+__status__ = 'Alpha'
+# =============================================================================
+#
+# =============================================================================
+
+
+@dataclass
+class Acquisition_Parameters():
+    """Hyperparameters for Acquisition function"""
+
+    best_f: Any = np.inf
+    beta: float = 0.4
+    stagnation: float = 0.
+    penalty: float = 1.
+    unit_map: Any = lambda x: np.tanh(x)
+    maximize: bool = False
+    mean_weight: float = .5
+    std_weight: float = .5
+
+
+def optimize_acquisition(acq_f, function, dimensionality=None,):
+    """Method to optimize an acquisition function over a given domain.
+
+    Args:
+        acq_f (_type_): acquisition function to be optimized
+        function (_type_): objective function to evaluate candidate
+            design parameter at
+        dimensionality (int): domain dimensionality
+
+    Returns:
+        new_x:
+        new_obj:
+        acq_val:
+    """
+
+    if dimensionality is None:
+        dimensionality = function.dimensionality
+
+    n_trial = 1
+    x0s = torch.rand(n_trial, dimensionality)
+    acq_val = -torch.inf
+    new_x = None
+
+    for x0 in x0s:
+        x0.requires_grad_()
+        optimizer = torch.optim.SGD(params=[x0], lr=.025, maximize=True)
+
+        x0_max = None
+        loss_max = -torch.inf
+        for _ in range(100):
+            optimizer.zero_grad()
+            loss = acq_f(x0)[0]
+            if loss > loss_max:
+                loss_max = loss.clone()
+                x0_max = x0.clone()
+                # print(x0_max, loss_max.item())
+            loss.backward()
+            optimizer.step()
+            with torch.no_grad():
+                x0[:] = x0.clamp(0, 1)
+
+        if loss_max > acq_val:
+            # print(x0, loss.item())
+            acq_val = loss_max.clone()
+            new_x = x0_max.clone()
+
+    new_x = new_x.detach().numpy()[None, :]
+    acq_val = acq_val.detach().numpy().item()
+
+    return new_x, acq_val
+
+
+def optimize_multifidelity_acquisition(
+        multifidelity_acq_f, multifidelity_function, dimensionality
+):
+    """Method to optimize a multi-fidelity acquisition function per fidelity.
+
+    Args:
+        multifidelity_acq_f (_type_): multi-fidelity acquisition function
+            to optimize
+        multifidelity_function (_type_): multi-fidelity objective function to
+            evaluate candidate design parameter at
+        dimensionality (int): domain dimensionality
+
+    Returns:
+        new_x_tot: recommended input
+        new_obj_tot: recommended output
+        cost_tot: cost of recommendation
+        fid_tot: recommended fidelity
+    """
+
+    # # Set initial acquisition value for maximization
+    # acq_val_tot = -torch.inf
+
+    new_x_fids = []
+    acq_val_fids = []
+    for fid, cost in enumerate(multifidelity_function.costs):
+
+        # Define acquisition function at the selected fidelity
+        def acq_f(x):
+            return multifidelity_acq_f(x[:, None], fid=fid)
+
+        # Optimize the selected acquisition function
+        new_x, acq_val = optimize_acquisition(
+            acq_f, multifidelity_function.fidelity_functions[fid],
+            dimensionality
+        )
+
+        # Collect candidate inputs and corresponding acquisition values
+        new_x_fids.append(new_x)
+        acq_val_fids.append(acq_val)
+
+        # if str(acq_val) == 'nan':
+        #     acq_val = acq_val_tot
+
+        # if acq_val > acq_val_tot:
+        #     # If better (higher) acquisition value found, set values
+        #     # to be returned
+        #     new_x_tot = new_x
+        #     # new_obj_tot = new_obj
+        #     acq_val_tot = acq_val
+        #     cost_tot = cost
+        #     fid_tot = fid
+
+        # if acq_val == -torch.inf:
+        #     new_x_tot = torch.rand(1, dimensionality)
+        #     # new_obj_tot = torch.tensor([[1e6]])
+        #     cost_tot = 0
+        #     fid_tot = 0
+
+    # Determine which fidelity to evaluate from
+    # print()
+    # logging.info("acq_val_fids % s" % str(acq_val_fids))
+    new_fid = np.argmax(acq_val_fids)
+    # print("new_fid", new_fid)
+
+    # Determine the new cost and candidate input
+    new_cost = multifidelity_function.costs[new_fid]
+    new_x = new_x_fids[new_fid]
+    # print("new_x", new_x)
+
+    return new_x, new_cost, new_fid

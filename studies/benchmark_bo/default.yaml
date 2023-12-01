@@ -1,0 +1,177 @@
+hydra:
+  job:
+    chdir: True
+
+# defaults:
+#   - default
+
+name: 'bo_benchmark_default'
+
+function_name_categories: ["Sphere"]
+dimensionality_categories: ["1"]
+trial_categories: ["0"]
+
+design_mf:
+  input_space:
+
+    regressor_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "Cokgj",
+        "MultitaskGPR",
+        # "Cokgd"
+      ]
+
+    function_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${function_name_categories}
+
+    dimensionality:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${dimensionality_categories}
+
+    trial:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${trial_categories}
+
+    aug_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["bias"]
+
+    aug_coefficient:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0.99"]
+
+    lf_cost:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0.1"]
+
+    # hf_fraction_replaced:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["0.2"]
+
+  # - name: regressor_name
+  #   class: CategoricalParameter
+  #   categories: [
+  #     # "Cokgj",
+  #     "MultitaskGPR",
+  #   ]
+
+  # - name: function_name
+  #   class: CategoricalParameter
+  #   categories: ${function_name_categories}
+
+  # - name: dimensionality
+  #   class: CategoricalParameter
+  #   categories: ${dimensionality_categories}
+
+  # - name: trial
+  #   class: CategoricalParameter
+  #   categories: ${trial_categories}
+
+  # - name: aug_type
+  #   class: CategoricalParameter
+  #   categories: ["noise"]
+
+  # - name: aug_coefficient
+  #   class: CategoricalParameter
+  #   categories: ["0.5"]
+
+  # - name: lf_cost
+  #   class: CategoricalParameter
+  #   categories: ["0.1"]
+
+  output_space:
+    history:
+      _target_: f3dasm.ContinuousParameter
+
+  # output_space:
+  #   - name: "history"
+  #     class: ContinuousParameter
+
+design_sf:
+  input_space:
+
+    regressor_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["Sogpr"]
+
+    function_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${function_name_categories}
+
+    dimensionality:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${dimensionality_categories}
+
+    trial:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${trial_categories}
+
+    aug_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["None"]
+
+    aug_coefficient:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["1"]
+
+    lf_cost:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["None"]
+
+    # hf_fraction_replaced:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["0"]
+
+  # - name: regressor_name
+  #   class: CategoricalParameter
+  #   categories: ["Sogpr"]
+
+  # - name: function_name
+  #   class: CategoricalParameter
+  #   categories: ${function_name_categories}
+
+  # - name: dimensionality
+  #   class: CategoricalParameter
+  #   categories: ${dimensionality_categories}
+
+  # - name: trial
+  #   class: CategoricalParameter
+  #   categories: ${trial_categories}
+
+  # - name: aug_type
+  #   class: CategoricalParameter
+  #   categories: ["None"]
+
+  # - name: aug_coefficient
+  #   class: CategoricalParameter
+  #   categories: ["1"]
+
+  # - name: lf_cost
+  #   class: CategoricalParameter
+  #   categories: ["None"]
+
+  output_space:
+    history:
+      _target_: f3dasm.ContinuousParameter
+
+  # output_space:
+  #   - name: "history"
+  #     class: ContinuousParameter
+
+hyperparameters:
+  kernel_name: RBFKernel
+  mean_name: ZeroMean  
+  sampler_name: SobolSequence_torch
+  number_of_samples: "4 ** dimensionality" # ${eval:'5 ** ${dimensionality}'}
+  number_of_hf_samples: "ceil(0.5 * 4 ** dimensionality)" # ${eval:'ceil((1 - ${hf_fraction_replaced}) * 5 ** ${dimensionality})'}
+  number_of_lf_samples: "ceil(0.5 / lf_cost * 4 ** dimensionality)" # ${eval:'${hf_fraction_replaced} / lf_cost * 5 ** ${dimensionality}'}
+  seed: 0
+  visualize_gp: False
+  budget: "2 * 4 ** dimensionality" # ${eval:'3 * 5 ** ${dimensionality}'}
+  iterations: 5
+
+hpc:
+  jobid: -1
+  jobqueue_filename: "jobqueue"

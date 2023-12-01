@@ -1,0 +1,38 @@
+# design:
+#   input_space:
+#     Wire_Thickness:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.1
+#       upper_bound: 0.49
+#     Foot_Length:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.5
+#       upper_bound: 1.2
+#     Loop_Height:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.6
+#       upper_bound: 2.3
+#     Loop_Height_2:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.6
+#       upper_bound: 2.3 
+#     Loop_Height_3:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.6
+#       upper_bound: 2.3
+#     Loop_Length:
+#       _target_: f3dasm.ContinuousParameter
+#       lower_bound: 0.6
+#       upper_bound: 4.5
+      
+#   output_space:
+#     max_AEPS:
+#       _target_: f3dasm.ContinuousParameter
+
+# sampler:
+#   _target_: mfb.sampling.SobolSequence_torch
+#   seed: 123
+#   number_of_samples: 500
+
+# hpc:
+#   jobid: 0

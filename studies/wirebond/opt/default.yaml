@@ -1,0 +1,73 @@
+defaults:
+  - override hydra/job_logging: logging.yaml
+
+hydra:
+  job:
+    chdir: True
+
+# defaults:
+#   - default
+
+name: 'wirebond_mfbo'
+
+trial_categories: ["0"]
+
+design_mf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: [
+      "MultitaskGPR"
+    ]
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["0.9"]
+
+  output_space:
+    - name: "history"
+      class: ContinuousParameter
+
+design_sf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: ["Sogpr"]
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["1."]
+
+  output_space:
+    - name: "history"
+      class: ContinuousParameter
+
+hyperparameters:
+  function_name: WirebondFunction
+  kernel_name: RBFKernel
+  mean_name: ZeroMean  
+  sampler_name: SobolSequence_torch
+  number_of_samples: "4 ** dimensionality"
+  number_of_hf_samples: "ceil(0.5 * 4 ** dimensionality)"
+  number_of_lf_samples: "ceil(0.5 / lf_cost * 4 ** dimensionality)" 
+  dimensionality: 2
+  hf_fraction_replaced: 0.8
+  lf_cost: 0.6
+  seed: 0
+  visualize_gp: False
+  budget: "2 * 4 ** dimensionality"
+  iterations: 1
+
+hpc:
+  jobid: -1
+  jobqueue_filename: "jobqueue"

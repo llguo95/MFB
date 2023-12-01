@@ -1,0 +1,100 @@
+hydra:
+  job:
+    chdir: True
+
+# defaults:
+#   - default
+
+name: 'gp_benchmark_default'
+
+function_name_categories: ["Sphere"]
+dimensionality_categories: ["1"]
+trial_categories: ["0"]
+
+design_mf:
+  input_space:
+
+    regressor_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "Cokgj",
+        "MultitaskGPR",
+        "Cokgd"
+      ]
+
+    function_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${function_name_categories}
+
+    dimensionality:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${dimensionality_categories}
+
+    trial:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${trial_categories}
+
+    aug_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["bias"]
+
+    aug_coefficient:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0.99"]
+
+    hf_fraction_replaced:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0.2"]
+
+  output_space:
+    r2:
+      _target_: f3dasm.ContinuousParameter
+
+design_sf:
+  input_space:
+
+    regressor_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["Sogpr"]
+
+    function_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${function_name_categories}
+
+    dimensionality:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${dimensionality_categories}
+
+    trial:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${trial_categories}
+
+    aug_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["None"]
+
+    aug_coefficient:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["1"]
+
+    hf_fraction_replaced:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0"]
+
+  output_space:
+    r2:
+      _target_: f3dasm.ContinuousParameter
+
+hyperparameters:
+  kernel_name: RBFKernel
+  mean_name: ZeroMean  
+  sampler_name: SobolSequence_torch
+  number_of_samples: "5 ** dimensionality" # ${eval:'5 ** ${dimensionality}'}
+  number_of_hf_samples: "ceil((1 - hf_fraction_replaced) * 5 ** dimensionality)" # ${eval:'ceil((1 - ${hf_fraction_replaced}) * 5 ** ${dimensionality})'}
+  number_of_lf_samples: "ceil(hf_fraction_replaced * 5 * 5 ** dimensionality)" # ${eval:'${hf_fraction_replaced} * 10 * 5 ** ${dimensionality}'}
+  seed: 0
+  visualize_gp: True
+
+hpc:
+  jobid: -1
+  jobqueue_filename: "jobqueue"

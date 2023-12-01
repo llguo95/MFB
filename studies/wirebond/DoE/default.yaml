@@ -1,0 +1,42 @@
+defaults:
+  - override hydra/job_logging: logging.yaml
+
+hydra:
+  job:
+    chdir: True
+
+name: 'wirebond_doe'
+
+design:
+  input_space:
+
+  # - name: aug_coefficient
+  #   class: CategoricalParameter
+  #   categories: ["0.1", "0.5", "0.9", "1.0"]
+
+  - name: Foot_Length
+    class: ContinuousParameter
+    lower_bound: 0.0
+    upper_bound: 1.0
+
+  - name: Wire_Thickness
+    class: ContinuousParameter
+    lower_bound: 0.0
+    upper_bound: 1.0
+
+  output_space:
+    - name: "max_AEPS"
+      class: ContinuousParameter
+
+hyperparameters:
+  function_name: WirebondFunction
+  sampler_name: SobolSequence_torch
+  aug_coeffs: [0.1, 0.5, 0.9, 1.0] # Mapped to [1.1, 2.0]
+  number_of_samples: 1
+  dimensionality: 2
+  seed: 0
+  visualize_gp: False
+
+hpc:
+  jobid: -1
+  jobqueue_filename: "jobqueue"

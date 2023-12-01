@@ -1,0 +1,55 @@
+# defaults:
+#   - override hydra/job_logging: logging.yaml
+
+design:
+  input_space:
+    regressor_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "Sogpr",
+        # "MultitaskGPR",
+        ]
+    acquisition_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "ProbabilityOfImprovement",
+        "ExpectedImprovement",
+        "UpperConfidenceBound",
+        ]
+    kernel_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "RBFKernel",
+        "MaternKernel",
+      ]
+
+  output_space:
+    WThk_rec:
+      _target_: f3dasm.ContinuousParameter
+    FL_rec:
+      _target_: f3dasm.ContinuousParameter
+    max_AEPS_rec:
+      _target_: f3dasm.ContinuousParameter
+
+sampler:
+  _target_: mfb.sampling.SobolSequence_torch
+  seed: 123
+  number_of_samples: 1
+
+hyperparameters:
+  seed: 123
+  MeshSize_XY_lf: 1.91
+  MeshSize_XY_hf: 1.1
+  regression:
+    # name: "MultitaskGPR"
+    # kernel_name: "RBFKernel"
+    mean_name: "ZeroMean"
+  optimization:
+    # optimizer_name: "MFBayesianOptimizationTorch"
+    # acquisition_name: "VFUpperConfidenceBound"
+    lf_cost: 0.3
+    iterations: 5
+    budget: 100
+
+hpc:
+  jobid: 0

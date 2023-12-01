@@ -1,0 +1,10 @@
+,input,input,input,output,output,output,output
+,regressor_name,acquisition_name,kernel_name,Ro_rec,Theta_1_rec,Theta_2_rec,Theta_3_rec
+0,Sogpr,ProbabilityOfImprovement,RBFKernel,,,,
+1,Sogpr,ProbabilityOfImprovement,MaternKernel,,,,
+2,Sogpr,ExpectedImprovement,RBFKernel,,,,
+3,Sogpr,ExpectedImprovement,MaternKernel,,,,
+4,Sogpr,UpperConfidenceBound,RBFKernel,,,,
+5,Sogpr,UpperConfidenceBound,MaternKernel,,,,
+6,MultitaskGPR,UpperConfidenceBound,RBFKernel,,,,
+7,MultitaskGPR,UpperConfidenceBound,MaternKernel,,,,

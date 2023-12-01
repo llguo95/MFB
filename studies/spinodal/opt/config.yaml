@@ -1,0 +1,58 @@
+defaults:
+  - override hydra/job_logging: custom
+
+design:
+  input_space:
+    regression_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "Sogpr",
+        # "MultitaskGPR",
+        ]
+    regression_covar_base_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "RBFKernel",
+        # "MaternKernel",
+      ]
+    optimization_acquisition_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "ProbabilityOfImprovement",
+        # "ExpectedImprovement",
+        "UpperConfidenceBound",
+        ]
+  output_space:
+    Ro_rec:
+      _target_: f3dasm.ContinuousParameter
+      # lower_bound: 0.3
+      # upper_bound: 0.6
+    Theta_1_rec:
+      _target_: f3dasm.ContinuousParameter
+      # lower_bound: 0.0
+      # upper_bound: 90.0
+    Theta_2_rec:
+      _target_: f3dasm.ContinuousParameter
+      # lower_bound: 0.0
+      # upper_bound: 90.0
+    Theta_3_rec:
+      _target_: f3dasm.ContinuousParameter
+      # lower_bound: 0.0
+      # upper_bound: 90.0
+
+hyperparameters:
+  data:
+    fidelity_parameter_name: "res"
+    low_fidelity_parameter: 20
+    high_fidelity_parameter: 30
+    dimensionality: 4
+  optimization:
+    objective_name: "EA"
+    lf_cost: 0.16
+    iterations: 1
+    budget: 1
+
+hpc:
+  jobid: 0
+
+pbs_jobid: '0'

@@ -1,0 +1,42 @@
+defaults:
+  - override hydra/job_logging: custom
+
+name: "wirebond_5D"
+
+design:
+  input_space:
+    Wire_Thickness:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.1
+      upper_bound: 0.49
+    Foot_Length:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.8 # Originally 0.5
+      upper_bound: 1.2
+    Loop_Height_1:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.6
+      upper_bound: 2.3
+    Loop_Height_2:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.6
+      upper_bound: 2.3 
+    Loop_Height_3:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.6
+      upper_bound: 2.3
+    MeshSize_XY:
+      _target_: f3dasm.CategoricalParameter
+      categories: ["1.1"]
+      
+  output_space:
+    max_AEPS:
+      _target_: f3dasm.ContinuousParameter
+
+sampler:
+  _target_: mfb.sampling.SobolSequence_torch
+  seed: 123
+  number_of_samples: 300
+
+hpc:
+  jobid: 0

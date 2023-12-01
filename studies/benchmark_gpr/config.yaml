@@ -1,0 +1,137 @@
+defaults:
+  - override hydra/job_logging: logging.yaml
+
+hydra:
+  job:
+    chdir: True
+
+# defaults:
+#   - default
+
+name: 'benchmark_gp'
+
+function_name_categories: [
+  "Ackley",
+  "AlpineN1",
+  "AlpineN2",
+  "DixonPrice",
+  "Exponential",
+  "Griewank",
+  "HappyCat",
+  "Levy",
+  "Michalewicz",
+  "Periodic",
+  "PermDBeta",
+  "PermZeroDBeta",
+  "Powell",
+  "Qing",
+  "Rastrigin",
+  "Ridge",
+  "RotatedHyperEllipsoid",
+  "Salomon",
+  "Schwefel",
+  "Schwefel2_20",
+  "Schwefel2_21",
+  "Schwefel2_22",
+  "Schwefel2_23",
+  "Shubert",
+  "ShubertN3",
+  "ShubertN4",
+  "Sphere",
+  "StyblinskiTang",
+  "SumSquares",
+  "Thevenot",
+  "Trid",
+  "XinSheYangN2",
+  "XinSheYangN3",
+  "XinSheYangN4",
+  "Zakharov",
+]
+
+dimensionality_categories: ["1", "2", "3",]
+
+trial_categories: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9",]
+
+design_mf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: ["Cokgj", "MultitaskGPR", "Cokgd"]
+
+  - name: function_name
+    class: CategoricalParameter
+    categories: ${function_name_categories}
+
+  - name: dimensionality
+    class: CategoricalParameter
+    categories: ${dimensionality_categories}
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_type
+    class: CategoricalParameter
+    categories: ['noise', 'bias']
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["0.1", "0.5", "0.9",]
+
+  - name: hf_fraction_replaced
+    class: CategoricalParameter
+    categories: ["0.2", "0.5", "0.8",]
+
+  output_space:
+    - name: "r2"
+      class: ContinuousParameter
+
+design_sf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: ["Sogpr"]
+
+  - name: function_name
+    class: CategoricalParameter
+    categories: ${function_name_categories}
+
+  - name: dimensionality
+    class: CategoricalParameter
+    categories: ${dimensionality_categories}
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_type
+    class: CategoricalParameter
+    categories: ["None"]
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["1"]
+
+  - name: hf_fraction_replaced
+    class: CategoricalParameter
+    categories: ["0"]
+
+  output_space:
+    - name: "r2"
+      class: ContinuousParameter
+
+hyperparameters:
+  kernel_name: RBFKernel
+  mean_name: ZeroMean  
+  sampler_name: SobolSequence_torch
+  number_of_samples: "5 ** dimensionality" # ${eval:'5 ** ${dimensionality}'}
+  number_of_hf_samples: "ceil((1 - hf_fraction_replaced) * 5 ** dimensionality)" # ${eval:'ceil((1 - ${hf_fraction_replaced}) * 5 ** ${dimensionality})'}
+  number_of_lf_samples: "ceil(hf_fraction_replaced * 5 * 5 ** dimensionality)" # ${eval:'${hf_fraction_replaced} * 10 * 5 ** ${dimensionality}'}
+  seed: 0
+  visualize_gp: False
+
+hpc:
+  jobid: 0
+  jobqueue_filename: "jobqueue"

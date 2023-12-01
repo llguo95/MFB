@@ -1,0 +1,54 @@
+defaults:
+  - override hydra/job_logging: custom
+
+
+design:
+  input_space:
+    Ro:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.3
+      upper_bound: 0.6
+    # res:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["30"]
+    # time_step:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["0.001"]
+    # time_max:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["0.1"]
+    # scale_factor:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ["1.0"]
+    Theta_1:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.0
+      upper_bound: 90.0
+    Theta_2:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.0
+      upper_bound: 90.0
+    Theta_3:
+      _target_: f3dasm.ContinuousParameter
+      lower_bound: 0.0
+      upper_bound: 90.0
+
+  output_space:
+    Mass:
+      _target_: f3dasm.ContinuousParameter
+    EA:
+      _target_: f3dasm.ContinuousParameter
+    Peak_Force:
+      _target_: f3dasm.ContinuousParameter
+    simulation_time:
+      _target_: f3dasm.ContinuousParameter
+
+sampler:
+  _target_: mfb.sampling.SobolSequence_torch
+  seed: 4
+  number_of_samples: 1000
+
+hpc:
+  jobid: 0
+
+pbs_jobid: '0'

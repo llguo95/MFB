@@ -1,0 +1,129 @@
+defaults:
+  - override hydra/job_logging: logging.yaml
+
+hydra:
+  job:
+    chdir: True
+
+# defaults:
+#   - default
+
+name: 'benchmark_bo'
+
+function_name_categories: [
+  "Ackley",
+  "AlpineN1",
+  "AlpineN2",
+  "Griewank",
+  "HappyCat",
+  "Levy",
+  "Michalewicz",
+  "Periodic",
+  "PermDBeta",
+  "Qing",
+  "Rastrigin",
+  "Ridge",
+  "Salomon",
+  "Schwefel",
+  "Shubert",
+  "ShubertN3",
+  "ShubertN4",
+  "StyblinskiTang",
+  "Thevenot",
+  "XinSheYangN2",
+  "XinSheYangN3",
+  "XinSheYangN4",
+]
+
+dimensionality_categories: ["1", "3",]
+
+trial_categories: ["0", "1", "2", "3", "4",]
+
+design_mf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: [
+      # "Cokgj",
+      "MultitaskGPR"
+    ]
+
+  - name: function_name
+    class: CategoricalParameter
+    categories: ${function_name_categories}
+
+  - name: dimensionality
+    class: CategoricalParameter
+    categories: ${dimensionality_categories}
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_type
+    class: CategoricalParameter
+    categories: ["noise", "bias"]
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["0.1", "0.9"]
+
+  - name: lf_cost
+    class: CategoricalParameter
+    categories: ["0.1", "0.7"]
+
+  output_space:
+    - name: "history"
+      class: ContinuousParameter
+
+design_sf:
+  input_space:
+
+  - name: regressor_name
+    class: CategoricalParameter
+    categories: ["Sogpr"]
+
+  - name: function_name
+    class: CategoricalParameter
+    categories: ${function_name_categories}
+
+  - name: dimensionality
+    class: CategoricalParameter
+    categories: ${dimensionality_categories}
+
+  - name: trial
+    class: CategoricalParameter
+    categories: ${trial_categories}
+
+  - name: aug_type
+    class: CategoricalParameter
+    categories: ["None"]
+
+  - name: aug_coefficient
+    class: CategoricalParameter
+    categories: ["1"]
+
+  - name: lf_cost
+    class: CategoricalParameter
+    categories: ["None"]
+
+  output_space:
+    - name: "history"
+      class: ContinuousParameter
+
+hyperparameters:
+  kernel_name: RBFKernel
+  mean_name: ZeroMean  
+  sampler_name: SobolSequence_torch
+  number_of_samples: "4 ** dimensionality" # ${eval:'5 ** ${dimensionality}'}
+  number_of_hf_samples: "ceil(0.5 * 4 ** dimensionality)" # ${eval:'ceil((1 - ${hf_fraction_replaced}) * 5 ** ${dimensionality})'}
+  number_of_lf_samples: "ceil(0.5 / lf_cost * 4 ** dimensionality)" # ${eval:'${hf_fraction_replaced} / lf_cost * 5 ** ${dimensionality}'}
+  seed: 0
+  visualize_gp: False
+  budget: "2 * 4 ** dimensionality" # ${eval:'3 * 5 ** ${dimensionality}'}
+  iterations: 1000
+
+hpc:
+  jobid: -1
+  jobqueue_filename: "jobqueue"
