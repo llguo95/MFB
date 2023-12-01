@@ -7,9 +7,9 @@
 [![GitHub license](https://img.shields.io/badge/License-MIT-blue)](https://github.com/bessagroup/mfb)
 
 [**Documentation**](https://bessagroup.github.io/f3dasm/)
-| [**GitHub**](https://github.com/bessagroup/mfb)
+| [**GitHub**](https://github.com/llguo95/mfb)
 | [**Getting started**](#getting-started)
-| [**Tutorials**](https://github.com/bessagroup/MFB/tree/main/notebooks/tutorials)
+| [**Tutorials**](https://github.com/llguo95/MFB/tree/main/notebooks/tutorials)
 
 This is `MFB`, a Python library designed to facilitate the benchmarking of single- and multi-fidelity data-driven design methods.
 
