@@ -61,7 +61,7 @@ def benchmark_bo_function(
     # Data-related
     # derivative
     if regression_type == 'Sogpr':
-        data_initial_doe_size_hf = min(4 ** data_dimensionality, 64)
+        data_initial_doe_size_hf = min(3 ** data_dimensionality, 27)
     else:
         data_initial_doe_size_hf = min(4 ** data_dimensionality // 2, 32)
     design.set('n_init_hf', data_initial_doe_size_hf)
