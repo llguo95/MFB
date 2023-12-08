@@ -261,6 +261,7 @@ def benchmark_gpr_function(
     #     scale_training_data=True,
     # )
 
+    design.set('mse', df['2']['mean p-error'])
     design.set('r2', df['2']['R^2_p'])
 
     end = time.time()
@@ -274,14 +275,14 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 5,
+            'data_dimensionality': 1,
             'data_fun_name': 'Sphere',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.25,
-            'data_training_size_lf': 450,
-            'data_training_size_hf': 100,
+            'data_training_size_lf': 50,
+            'data_training_size_hf': 5,
             'data_seed': 0,
-            'regression_type': 'MultitaskGPR',
+            'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': True,
         },

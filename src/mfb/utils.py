@@ -39,9 +39,11 @@ def gp_metrics(scaler, exact_y, observed_pred=None, mean=None,):
 
     # Build the predictive mean array
     if observed_pred is not None:
-        pred_mean = scaler.inverse_transform(
-            observed_pred.mean.detach().numpy()[:, None]
-        ).flatten()
+        # pred_mean = scaler.inverse_transform(
+        #     observed_pred.mean.detach().numpy()[:, None]
+        # ).flatten()
+        pred_mean = observed_pred.mean.detach().numpy()
+        exact_y = scaler.transform(exact_y.copy()[:, None]).flatten()
     else:
         pred_mean = scaler.inverse_transform(mean[:, None]).flatten()
 
@@ -432,10 +434,13 @@ def plot_mf_acq(
 
 def plot_iteration(
         function=None, train_data=None, surrogate=None, surrogate_lf=None,
-        acquisition=None, scaler=None, iteration=0):
+        acquisition=None, scaler=None, iteration=0, scale_training_data=False):
 
     if isinstance(train_data, list):
-        dim = train_data[1].get_input_data().shape[-1] - 1
+        dim = train_data[1].get_input_data().shape[-1]
+        if not scale_training_data:
+            # Single GP visualization
+            dim -= 1
     else:
         dim = train_data.get_input_data().shape[-1]
 
@@ -506,11 +511,17 @@ def plot_iteration(
 
                 train_x = train_data.get_input_data().values
                 train_y = train_data.get_output_data().values
+                if scale_training_data:
+                    # Single GP visualization
+                    train_y = scaler.inverse_transform(train_y.copy())
+                    last_color = 'k'
+                else:
+                    last_color = 'r'
 
                 ax.scatter(train_x[:-1], train_y[:-1], marker='*', color='k')
 
-                ax.scatter(train_data.get_input_data().iloc[-1],
-                           train_data.get_output_data().iloc[-1], marker='*', color='r')
+                ax.scatter(train_x[-1], train_y[-1],
+                           marker='*', color=last_color)
 
                 # ax.scatter(train_data.get_input_data().iloc[train_data.get_output_data()],
                 #            train_data.get_output_data().iloc[-1], marker='*', color='orange')
