@@ -350,6 +350,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform actions based on new optimum found
             if bool(flip * float(y) > flip * opt_val):
+                logging.info('New optimum found.')
                 new_improvement = np.abs(float(y) - opt_val)
                 if improvement is None:
                     improvement = new_improvement
