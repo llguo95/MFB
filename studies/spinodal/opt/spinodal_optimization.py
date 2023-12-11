@@ -326,7 +326,7 @@ class SpinodalFunction(f3dasm.Function):
 
             if bool(Objective == 0.):
                 logging.info('Null objective. Retrying with a random design.')
-                input_x = np.random.rand(input_x.shape)
+                input_x = np.random.rand(*input_x.shape)
 
             # df = pd.read_csv(
             #     "/home/leoguo/GitHub/MFB/studies/spinodal/spinodal_doe_data.csv",
