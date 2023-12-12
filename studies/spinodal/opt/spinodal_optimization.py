@@ -303,12 +303,13 @@ class SpinodalFunction(f3dasm.Function):
         )
 
     def __call__(self, input_x: f3dasm.ExperimentData) -> np.ndarray:
-        input_x = np.insert(input_x, 1, self.res)
 
         Objective = 0.
         while bool(Objective == 0.):
+            input_x_fid = np.insert(input_x, 1, self.res)
+
             output, _ = spinodal_objective(
-                X=input_x,
+                X=input_x_fid,
                 time_step=self.time_step,
                 scale_factor=self.scale_factor,
                 jobnumber=self.jobnumber,
@@ -326,7 +327,9 @@ class SpinodalFunction(f3dasm.Function):
 
             if bool(Objective == 0.):
                 logging.info('Null objective. Retrying with a random design.')
-                input_x = np.random.rand(*input_x.shape)
+                input_x_scaled = np.random.rand(*input_x.shape)
+                input_x = self.scale_bounds[:, 0] + input_x_scaled * \
+                    (self.scale_bounds[:, 1] - self.scale_bounds[:, 0])
 
             # df = pd.read_csv(
             #     "/home/leoguo/GitHub/MFB/studies/spinodal/spinodal_doe_data.csv",
