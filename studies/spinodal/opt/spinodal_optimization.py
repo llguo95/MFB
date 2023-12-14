@@ -304,6 +304,9 @@ class SpinodalFunction(f3dasm.Function):
 
     def __call__(self, input_x: f3dasm.ExperimentData) -> np.ndarray:
 
+        input_x[input_x == 90.] = 90. - 1e-2
+        input_x[input_x == 0.] = 0. + 1e-2
+
         Objective = 0.
         while bool(Objective == 0.):
             input_x_fid = np.insert(input_x, 1, self.res)
