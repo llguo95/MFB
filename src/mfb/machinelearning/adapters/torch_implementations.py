@@ -44,7 +44,8 @@ class TorchGPSurrogate(Surrogate):
 
     def predict(
         self,
-        test_x
+        test_x,
+        **kwargs,
     ):
         """
         Prediction at design space element of a trained

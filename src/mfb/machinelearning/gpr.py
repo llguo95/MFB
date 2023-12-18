@@ -25,8 +25,10 @@ from typing import Any, List
 import functools
 import math
 
+from mfb.machinelearning.regression import Surrogate
+
 # Local
-from .adapters.torch_implementations import TorchGPRegressor
+from .adapters.torch_implementations import TorchGPRegressor, TorchGPSurrogate
 
 # Third-party
 import f3dasm
@@ -616,3 +618,259 @@ class MultitaskGPR(TorchGPRegressor):
             train_x_list.append(train_x)
             train_y_list.append(train_y)
         return train_x_list, train_y_list
+
+
+@dataclass
+class Cokgd_Parameters:
+    """Pre-initialized hyperparameters for
+    cokriging with joint model selection in pytorch.
+    """
+
+    likelihood: gpytorch.likelihoods.Likelihood = \
+        gpytorch.likelihoods.GaussianLikelihood()
+    mean: gpytorch.means.Mean or List[gpytorch.means.Mean] = \
+        gpytorch.means.ZeroMean(
+    )
+    kernel: gpytorch.kernels.Kernel or List[gpytorch.kernels.Kernel] = \
+        gpytorch.kernels.ScaleKernel(
+        gpytorch.kernels.RBFKernel())
+    noise_fix: bool = False
+    opt_algo: torch.optim.Optimizer = torch.optim.Adam
+    opt_algo_kwargs: dict = field(default_factory=dict)
+    verbose_training: bool = False
+    training_iter: int = 50
+    prediction_strategy: MultiFidelityPredictionStrategy = \
+        MultiFidelityPredictionStrategy
+
+
+class CokgdModel():
+    num_outputs = 1
+
+    def __init__(self, train_x, train_y, likelihood, mean_module, covar_module,
+                 rho=[1.0], noise=[0., 0.]):
+        """PyTorch cokriging model with disjoint model selection (Cokgd) [1]
+
+        [1] ...
+
+        Args:
+            train_x (torch.tensor): Input training data
+            train_y (torch.tensor): Output training data
+            likelihood (gpytorch.likelihood.Likelihood): Likelihood function
+            mean_module (gpytorch.means.Mean): Prior mean function
+            covar_module (gpytorch.kernels.Kernel): Prior covariance function
+            rho (list, optional): Scaling parameter. Defaults to [1.0].
+            noise (list, optional): Noise parameter. Defaults to [0., 0.].
+        """
+        self.train_x = train_x
+        self.train_y = train_y
+        self.likelihood = likelihood
+        self.mean_module_list = mean_module
+        self.covar_module_list = covar_module
+        self.noise = noise
+        self.rho = torch.nn.Parameter(torch.zeros(1))
+
+    def forward(self, x, x2=None):
+        """Method to evaluate the Cokgj regression model.
+
+        Args:
+            x (List[torch.tensor]): design parameter by low-to-high fidelity
+            x2 (List[torch.tensor], optional): design parameter by low-to-high
+            fidelity. Defaults to None.
+
+        Returns:
+            gpytorch.distributions.MultivariateNormal: Predictive distribution
+        """
+        dist_list = []
+
+        for fid, x_fid in enumerate(x):
+            mean_x_fid = self.mean_module_list[fid](x_fid)
+            covar_x_fid = self.covar_module_list[fid](x_fid)
+            dist_fid = gpytorch.distributions.MultivariateNormal(
+                mean_x_fid, covar_x_fid)
+            dist_list.append(dist_fid)
+
+        return dist_list
+
+
+class Cokgd(TorchGPRegressor):
+    def __init__(
+        self,
+        regressor=CokgdModel,
+        parameter=Cokgd_Parameters(),
+        train_data=None,
+        design=None,
+    ):
+        """_summary_
+
+        Args:
+            regressor (CokgjModel): The regression model.
+            parameter (Cokgj_Parameters): The parameter.
+            train_data (f3dasm.design.experimentdata.ExperimentData):
+                GP training data. Defaults to None.
+            design (f3dasm.design.Domain): The design domain which provides
+                the training data.
+        """
+        super().__init__(
+            train_data=train_data,
+            regressor=regressor,
+            parameter=parameter,
+            design=design,
+        )
+
+        self.regressor = regressor
+
+    def _data_to_x_y(self):
+        """Helper class to extract torch.tensor training data from
+        f3dasm.experiment.ExperimentData
+
+        Returns:
+            (torch.tensor, torch.tensor): input and output training data
+        """
+        train_x_list = []
+        train_y_list = []
+        for train_data_fid in self.train_data:
+            train_x = torch.tensor(train_data_fid.get_input_data().values)
+            train_y = torch.tensor(
+                train_data_fid.get_output_data().values
+            ).flatten()
+
+            train_x_list.append(train_x)
+            train_y_list.append(train_y)
+        return train_x_list, train_y_list
+
+    def train(self) -> Surrogate:
+        models = []
+
+        for fid in range(len(self.train_x)):
+
+            if fid == 0:
+                noise_fix = self.parameter.noise_fix
+                # noise_fix = False
+            else:
+                noise_fix = True
+
+            parameter_fid = Sogpr_Parameters(
+                kernel=self.parameter.kernel[fid],
+                # noise_fix=self.parameter.noise_fix,
+                noise_fix=noise_fix,
+                opt_algo_kwargs=self.parameter.opt_algo_kwargs,
+                training_iter=self.parameter.training_iter,
+            )
+
+            regressor = Sogpr(
+                train_data=self.train_data[fid],
+                parameter=parameter_fid,
+            )
+
+            surrogate = regressor.train()
+            models.append(surrogate.model)
+
+        self.surrogate = CokgdSurrogate(
+            model=models, train_x=self.train_x, train_y=self.train_y
+        )
+
+        return self.surrogate
+
+
+@dataclass
+class CokgdSurrogate(Surrogate):
+    """
+    Adapter of the Surrogate class for PyTorch models.
+
+    Parameters
+    ----------
+    parameter : Any
+        Any parameter data class in mfb.machinelearning.gpr
+    model : Any
+        Any mfb.machinelearning.gpr model corresponding to the parameter
+    """
+
+    parameter: Any = None
+    model: Any = None
+    train_x: Any = None
+    train_y: Any = None
+
+    def predict(
+        self,
+        test_x,
+        scalers,
+    ):
+        """
+        Prediction at design space element of a trained
+        Gaussian process surrogate model.
+
+        Parameters
+        ----------
+        test_x : torch.Tensor
+            Tensor indicating the desired prediction input.
+
+        Returns
+        -------
+        observed_pred : 
+            gpytorch.distributions.multivariate_normal.MultivariateNormal
+            The predictive PyTorch multivariate normal distribution.
+        """
+
+        mean_fid = None
+        covar_fid = None
+        observed_preds = []
+        # train_ys_unscaled = []
+        train_inference_outputs = []
+        test_inference_outputs = []
+
+        for fid, model_fid in enumerate(self.model):
+            # Get into evaluation (predictive posterior) mode
+            model_fid.eval()
+            model_fid.likelihood.eval()
+
+            # Make predictions by feeding model through likelihood
+            with torch.no_grad(), gpytorch.settings.fast_pred_var():
+                observed_pred_fid: gpytorch.distributions.\
+                    multivariate_normal.MultivariateNormal = model_fid.likelihood(
+                        model_fid(test_x)
+                    )
+                test_inference_output = observed_pred_fid.mean
+                train_inference_output = model_fid.likelihood(
+                    model_fid(self.train_x[fid].to(torch.float32))).mean
+
+            train_inference_outputs.append(train_inference_output)
+            test_inference_outputs.append(test_inference_output)
+
+            if fid == 0:
+                mean_fid = observed_pred_fid.mean
+                covar_fid = observed_pred_fid.covariance_matrix
+            else:
+                # rho = 1.  # Valid assumption for noisy problems with constant bias only.
+                rho_test = test_inference_outputs[1] / \
+                    test_inference_outputs[0]
+                # rho_test = torch.tensor(scalers[1].inverse_transform(
+                #     test_inference_outputs[1][:, None]) / scalers[0].inverse_transform(test_inference_outputs[0][:, None])).flatten()
+                rho_train = train_inference_outputs[1] / \
+                    train_inference_outputs[0][:len(self.train_y[fid])]
+                # rho_train = torch.tensor(scalers[1].inverse_transform(train_inference_outputs[1][:, None]) /
+                #                          scalers[0].inverse_transform(
+                #     train_inference_outputs[0][:len(self.train_y[fid])][:, None])).flatten()
+                mean_fid = rho_test * mean_fid + torch.matmul(
+                    model_fid.covar_module(test_x, self.train_x[fid]).float(),
+                    torch.linalg.solve(
+                        model_fid.covar_module(
+                            self.train_x[fid], self.train_x[fid]
+                        ),
+                        (self.train_y[fid] - rho_train *
+                         self.train_y[fid - 1][:len(self.train_y[fid])])
+                        # (torch.tensor(scalers[fid].inverse_transform(self.train_y[fid][:, None])).flatten() - rho_train *
+                        #  torch.tensor(scalers[fid - 1].inverse_transform(self.train_y[fid - 1][:len(self.train_y[fid])][:, None])).flatten())
+                    ).float()
+                ).flatten()
+                covar_fid = rho_test ** 2 * covar_fid + model_fid.covar_module(test_x, test_x).float() + \
+                    torch.matmul(
+                    model_fid.covar_module(test_x, self.train_x[fid]).float(),
+                    torch.linalg.solve(model_fid.covar_module(self.train_x[fid], self.train_x[fid]).evaluate(
+                    ), model_fid.covar_module(self.train_x[fid], test_x).evaluate()).float()
+                )
+                observed_pred_fid = gpytorch.distributions.multivariate_normal.MultivariateNormal(
+                    mean=mean_fid, covariance_matrix=covar_fid)
+
+            observed_preds.append(observed_pred_fid)
+
+        return observed_preds
