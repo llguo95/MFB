@@ -398,7 +398,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 [a for b in flip_improvement_strategy_list for a in b]
             )))
 
-        logging.info('job %d improvement quantities = %s' %
+        logging.info('job %d (unscaled) improvement quantities = %s' %
                      (jobnumber, str(improvement_list)))
 
         logging.info('job %d optimization time = %.3f' %
