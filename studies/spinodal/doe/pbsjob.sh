@@ -2,8 +2,8 @@
  # Torque directives (#PBS) must always be at the start of a job script!
  #PBS -N spinodal_doe
  #PBS -q guest
- #PBS -l nodes=10:ppn=6,walltime=900:00:00
- #PBS -t 0-9
+ #PBS -l nodes=2:ppn=6,walltime=900:00:00
+ #PBS -t 0-1
 
  # Make sure I'm the only one that can read my output
  umask 0077
