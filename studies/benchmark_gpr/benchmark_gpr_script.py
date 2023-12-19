@@ -137,7 +137,7 @@ def benchmark_gpr_function(
     test_x = torch.tensor(test_sampler.get_samples(
         numsamples=data_test_size_hf).get_input_data().values).to(torch.float32)
 
-    if regression_type == "MultitaskGPR":
+    if regression_type in ["Cokgj", "MultitaskGPR"]:
         test_x = [torch.empty(0, data_dimensionality), test_x]
 
     # Regression-related
@@ -186,6 +186,7 @@ def benchmark_gpr_function(
         fidelity_functions.append(fidelity_function)
 
     regression_train_data_list = []
+    scalers = []
     if data_analytic:
         for fidelity, (fidelity_function, numsamples) in enumerate(zip(
             fidelity_functions,
@@ -196,7 +197,8 @@ def benchmark_gpr_function(
             )
             samples = sampler.get_samples(numsamples=numsamples)
 
-            output = fidelity_function(samples)
+            # output = fidelity_function(samples)
+            samples.add_output(output=fidelity_function(samples))
 
             train_x = torch.tensor(
                 samples.get_input_data().values)
@@ -204,10 +206,14 @@ def benchmark_gpr_function(
             train_y = torch.tensor(
                 samples.get_output_data().values.flatten())
 
-            # Scaling the output
+            # # Scaling the output
             if fidelity == 0:
                 scaler = StandardScaler()
                 scaler.fit(train_y.numpy()[:, None])
+                scalers.append(scaler)
+            else:
+                scalers.append(scaler)
+
             train_y_scaled = torch.tensor(
                 scaler.transform(train_y.numpy()[:, None]).flatten())
 
@@ -241,11 +247,13 @@ def benchmark_gpr_function(
     surrogate = regressor.train()
 
     with torch.no_grad(), gpytorch.settings.fast_pred_var():
-        observed_pred = surrogate.predict(test_x)
-        if regression_type == 'Sogpr':
-            exact_y = data_fun(test_x)
-        else:
-            exact_y = data_fun(test_x[1])
+        observed_pred = surrogate.predict(test_x=test_x, scalers=scalers)
+    if regression_type == 'Cokgd':
+        observed_pred = observed_pred[1]
+    if regression_type in ['Cokgj', 'MultitaskGPR']:
+        exact_y = data_fun(test_x[1])
+    else:
+        exact_y = data_fun(test_x)
 
     df = mfb.utils.gp_metrics(
         scaler=scaler,
@@ -257,7 +265,7 @@ def benchmark_gpr_function(
     #     function=data_fun,
     #     train_data=regression_train_data,
     #     surrogate=surrogate,
-    #     scaler=scaler,
+    #     scaler=scalers,
     #     scale_training_data=True,
     # )
 
