@@ -19,20 +19,13 @@ def main(config):
 
         # # Time measuring experiment
         # data = f3dasm.ExperimentData(design=data.design)
-
         # df = pd.read_csv(
         #     "/home/leoguo/GitHub/MFB/studies/spinodal/doe/custom_doe_time.csv", header=[0, 1], index_col=0)
-
         # data.add(df)
 
-        # # Extra res20 points experiment
-        # df = data.data.data[200:].reset_index(drop=True)
-        # data = f3dasm.ExperimentData(design=data.design)
-        # data.add(df)
-
-        # Save input data
-        input_data = data.get_input_data()
-        input_data.to_csv('/home/leoguo/ownCloud - Leo Guo@surfdrive.surf.nl/Data/Spinodal/clean/grid_does/input_%d.csv' % config.sampler.seed)
+        # # Save input data
+        # input_data = data.get_input_data()
+        # input_data.to_csv('input_seed%d.csv' % config.sampler.seed)
 
         """Block 2: Data Generation"""
 
@@ -56,9 +49,6 @@ def main(config):
         data = f3dasm.ExperimentData.from_file()
         data.run(spinodal_function, mode='cluster',
                  kwargs={"pbs_jobid": config.pbs_jobid})
-
-    # # Store the data generation function
-    # data.store(filename='spinodal_doe')
 
 
 if __name__ == "__main__":
