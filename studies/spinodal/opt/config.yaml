@@ -6,8 +6,8 @@ design:
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        # "Sogpr",
-        "MultitaskGPR",
+        "Sogpr",
+        # "MultitaskGPR",
         ]
     regression_covar_base_name:
       _target_: f3dasm.CategoricalParameter
