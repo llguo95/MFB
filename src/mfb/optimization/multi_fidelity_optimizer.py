@@ -59,6 +59,7 @@ class MFBayesianOptimizationTorch_Parameters(
     )
     # multinomial: bool = False
     hyperparameter_selection: str = "fixed"
+    bma: bool = False
 
 
 @dataclass
@@ -368,7 +369,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                     print()
                     print('Better optimum found (fid = %d)!' % fid)
-                    print('stagnation_penalty = %s' % str(stagnation_penalty))
+                    # print('stagnation_penalty = %s' % str(stagnation_penalty))
 
                 else:
                     # for fid_val in [0, 1]:
@@ -378,7 +379,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 self.parameter.acquisition_hyperparameters.stagnation = stagnation
                 self.parameter.acquisition_hyperparameters.penalty = stagnation_penalty
 
-                print('stagnation', stagnation)
+                # print('stagnation', stagnation)
 
                 # Construct and save updated DoE history
                 new_history_data_value = np.hstack(

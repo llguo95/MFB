@@ -122,7 +122,8 @@ def optimize_multifidelity_acquisition(
 
         # Optimize the selected acquisition function
         new_x, acq_val = optimize_acquisition(
-            acq_f, multifidelity_function.fidelity_functions[fid],
+            acq_f,
+            multifidelity_function.fidelity_functions[fid],
             dimensionality
         )
 

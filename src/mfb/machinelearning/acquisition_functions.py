@@ -537,21 +537,21 @@ class VFUpperConfidenceBound():
         self.model.eval()
         self.model.likelihood.eval()
 
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+        with gpytorch.settings.fast_pred_var():
             # Predictive distribution for high-fidelity model
             observed_pred_high = self.model(
                 [torch.empty(0, X.shape[-1]), X[0]])
 
-            # Predictive distribution for low-fidelity model
-            if self.model_lf is None:
-                observed_pred_low = self.model(
-                    [X[0], torch.empty(0, X.shape[-1])])
-            else:
-                observed_pred_low = self.model_lf(X[0])
+        # Predictive distribution for low-fidelity model
+        if self.model_lf is None:
+            observed_pred_low = self.model(
+                [X[0], torch.empty(0, X.shape[-1])])
+        else:
+            observed_pred_low = self.model_lf(X[0])
 
-            mean_high = observed_pred_high.mean
-            variance_low = observed_pred_low.variance
-            variance_high = observed_pred_high.variance
+        mean_high = observed_pred_high.mean
+        variance_low = observed_pred_low.variance
+        variance_high = observed_pred_high.variance
 
         # Calculating the appropriate standard deviation and cost ratio
         if fid == 0:
