@@ -6,8 +6,8 @@ design:
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        "Sogpr",
-        # "MultitaskGPR",
+        # "Sogpr",
+        "MultitaskGPR",
         ]
     regression_covar_base_name:
       _target_: f3dasm.CategoricalParameter
@@ -25,20 +25,12 @@ design:
   output_space:
     Ro_rec:
       _target_: f3dasm.ContinuousParameter
-      # lower_bound: 0.3
-      # upper_bound: 0.6
     Theta_1_rec:
       _target_: f3dasm.ContinuousParameter
-      # lower_bound: 0.0
-      # upper_bound: 90.0
     Theta_2_rec:
       _target_: f3dasm.ContinuousParameter
-      # lower_bound: 0.0
-      # upper_bound: 90.0
     Theta_3_rec:
       _target_: f3dasm.ContinuousParameter
-      # lower_bound: 0.0
-      # upper_bound: 90.0
 
 hyperparameters:
   data:
