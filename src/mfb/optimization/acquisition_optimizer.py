@@ -118,7 +118,7 @@ def optimize_multifidelity_acquisition(
 
         # Define acquisition function at the selected fidelity
         def acq_f(x):
-            return multifidelity_acq_f(x[:, None], fid=fid)
+            return multifidelity_acq_f(x[None, :], fid=fid)
 
         # Optimize the selected acquisition function
         new_x, acq_val = optimize_acquisition(
