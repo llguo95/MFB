@@ -1,6 +1,7 @@
 import logging
 import gpytorch
 from matplotlib import pyplot as plt
+from sklearn.preprocessing import StandardScaler
 import torch
 import f3dasm
 import numpy as np
@@ -11,7 +12,6 @@ def benchmark_bo_function(
     design: f3dasm.Design,
     data_initial_regional: bool = False,
     visualize_iteration: bool = False,
-    optimization_budget_override: int = None,
 ):
 
     #######################
@@ -22,6 +22,8 @@ def benchmark_bo_function(
     # design
     data_aug_coeff = design.get('data_aug_coeff')
     data_dimensionality = design.get('data_dimensionality')
+    data_initial_doe_size_hf = design.get('data_initial_doe_size_hf')
+    data_initial_doe_size_lf = design.get('data_initial_doe_size_lf')
 
     # meta
     data_analytic = True
@@ -48,8 +50,9 @@ def benchmark_bo_function(
     optimization_hyperparameter_selection = design.get(
         'optimization_hyperparameter_selection')
     optimization_regression_bma = design.get('optimization_regression_bma')
-    optimization_acquisition_exploration = design.get(
-        'optimization_acquisition_exploration')
+    optimization_acquisition_beta = design.get('optimization_acquisition_beta')
+    optimization_iterations = design.get('optimization_iterations')
+    optimization_budget = design.get('optimization_budget')
 
     # meta
     optimization_maximize = False
@@ -60,20 +63,27 @@ def benchmark_bo_function(
 
     # Data-related
     # derivative
-    if regression_type == 'Sogpr':
-        data_initial_doe_size_hf = min(3 ** data_dimensionality, 27)
-    else:
-        data_initial_doe_size_hf = min(4 ** data_dimensionality // 2, 32)
-    design.set('n_init_hf', data_initial_doe_size_hf)
+    # if regression_type == 'Sogpr':
+    #     data_initial_doe_size_hf = min(3 ** data_dimensionality, 27)
+    # else:
+    #     data_initial_doe_size_hf = min(4 ** data_dimensionality // 2, 32)
 
-    data_initial_doe_size_lf = int(
-        data_initial_doe_size_hf / optimization_lf_cost  # 1/2 of initial HF DoE replaced
-    )
+    # if data_initial_doe_size_hf_override is not None:
+    #     data_initial_doe_size_hf = data_initial_doe_size_hf_override
 
-    if regression_type == 'Sogpr':
-        design.set('n_init_lf', 0)
-    else:
-        design.set('n_init_lf', data_initial_doe_size_lf)
+    # design.set('n_init_hf', data_initial_doe_size_hf)
+
+    # data_initial_doe_size_lf = int(
+    #     data_initial_doe_size_hf / optimization_lf_cost  # 1/2 of initial HF DoE replaced
+    # )
+
+    # if data_initial_doe_size_lf_override is not None:
+    #     data_initial_doe_size_lf = data_initial_doe_size_lf_override
+
+    # if regression_type == 'Sogpr':
+    #     design.set('n_init_lf', 0)
+    # else:
+    #     design.set('n_init_lf', data_initial_doe_size_lf)
 
     data_seed = optimization_trial
 
@@ -94,21 +104,23 @@ def benchmark_bo_function(
 
     # Optimization-related
     # derivative
-    optimization_iterations = min(30 * 5 ** (data_dimensionality - 1), 750)
-    design.set("optimization_iterations", optimization_iterations)
-    if optimization_budget_override is None:
-        optimization_budget = min(6 * 5 ** (data_dimensionality - 1), 150)
-    else:
-        optimization_budget = optimization_budget_override
-    design.set("optimization_budget", optimization_budget)
+    # optimization_iterations = min(30 * 5 ** (data_dimensionality - 1), 750)
+    # design.set("optimization_iterations", optimization_iterations)
+    # if optimization_budget_override is None:
+    #     optimization_budget = min(6 * 5 ** (data_dimensionality - 1), 150)
+    # else:
+    #     optimization_budget = optimization_budget_override
+    # design.set("optimization_budget", optimization_budget)
 
-    if "ImprovementInterpolation" in optimization_acquisition_type:
-        beta = 5. - 3 * optimization_acquisition_exploration
-    elif "UpperConfidenceBound" in optimization_acquisition_type:
-        beta = optimization_acquisition_exploration
-    else:
-        beta = -optimization_acquisition_exploration
-    design.set("optimization_acquisition_beta", beta)
+    # if "ImprovementInterpolation" in optimization_acquisition_type:
+    #     beta = 5. - 3 * optimization_acquisition_exploration
+    # el
+    #     beta = optimization_acquisition_exploration
+    # else:
+    #     beta = -optimization_acquisition_exploration
+    # design.set("optimization_acquisition_beta", beta)
+    if "UpperConfidenceBound" in optimization_acquisition_type:
+        optimization_acquisition_beta *= -1
 
     #######################
     # Parameters: level 3 #
@@ -142,9 +154,6 @@ def benchmark_bo_function(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
     regressor_class = getattr(mfb.machinelearning.gpr, regression_type)
-    # regression_noise_fix = not (data_aug_type == 'noise')
-    # regression_noise_fix = regression_type == "Sogpr" or not (
-    #     data_aug_type == 'noise')
 
     if regression_type in ["Cokgj", "Cokgd"]:
         if regression_type == "Cokgj":
@@ -173,7 +182,7 @@ def benchmark_bo_function(
     optimization_acquisition_parameters = mfb.optimization.Acquisition_Parameters(
         best_f=-np.inf if optimization_maximize else np.inf,
         maximize=optimization_maximize,
-        beta=beta,
+        beta=optimization_acquisition_beta,
     )
 
     if regression_type == "Sogpr":
@@ -279,6 +288,60 @@ def benchmark_bo_function(
     # Parameters: level 5 #
     #######################
 
+    #####################
+    # Regression result #
+    #####################
+
+    # Regression-related
+    # derivative
+
+    if regression_type == "Sogpr":
+
+        scaler = StandardScaler()
+        pre_opt_data_scaled = f3dasm.ExperimentData(
+            design=data_parameter_domain)
+        pre_opt_data_scaled.add_numpy_arrays(
+            input=optimization_initial_doe.get_input_data()
+        )
+
+        train_y = torch.tensor(
+            optimization_initial_doe.get_output_data().values.flatten()
+        )
+        scaler.fit(train_y.numpy()[:, None])
+        train_y_scaled = torch.tensor(
+            scaler.transform(train_y.numpy()[:, None]).flatten())
+
+        pre_opt_data_scaled.add_output(output=train_y_scaled)
+
+        regressor = regressor_class(
+            train_data=pre_opt_data_scaled,
+            design=data_parameter_domain,
+            parameter=regression_parameters,
+        )
+
+        surrogate = regressor.train()
+
+        test_sampler = f3dasm.sampling.SobolSequence(
+            design=data_parameter_domain, seed=0)
+
+        test_x = torch.tensor(test_sampler.get_samples(
+            numsamples=500).get_input_data().values).to(torch.float32)
+
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            observed_pred = surrogate.predict(test_x=test_x)
+
+        exact_y = data_fun(test_x)
+
+        df = mfb.utils.gp_metrics(
+            scaler=scaler,
+            exact_y=exact_y.flatten(),
+            observed_pred=observed_pred,
+        )
+
+        design.set('pre_opt_r2', df['2']['R^2_p'])
+    else:
+        design.set('pre_opt_r2', np.nan)
+
     # Optimization-related
     # derivative
     optimization_parameters = optimization_parameters_class(
@@ -326,18 +389,22 @@ if __name__ == "__main__":
     design = f3dasm.Design(
         dict_input={
             'data_dimensionality': 1,
-            'data_fun_name': 'Schwefel',
+            'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
-            'data_aug_coeff': 1.0,
+            'data_aug_coeff': 0.9,
+            'data_initial_doe_size_hf': 2,
+            'data_initial_doe_size_lf': 1,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': True,
             'optimization_trial': 1,
-            'optimization_lf_cost': 1.0,
+            'optimization_lf_cost': .0,
             'optimization_acquisition_type': 'UpperConfidenceBound',
-            'optimization_acquisition_exploration': 0.,
+            'optimization_acquisition_beta': 0.,
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
+            'optimization_iterations': 1,
+            'optimization_budget': 1,
         },
         dict_output={
             'y_rec': np.nan,
@@ -346,7 +413,10 @@ if __name__ == "__main__":
     )
 
     design = benchmark_bo_function(
-        design, data_initial_regional=True, visualize_iteration=True, optimization_budget_override=15,)
+        design,
+        data_initial_regional=False,
+        visualize_iteration=True,
+    )
     logging.info(design.output_data)
 
     plt.show()
