@@ -185,6 +185,9 @@ def benchmark_bo_function(
         beta=optimization_acquisition_beta,
     )
 
+    if optimization_acquisition_type == 'MeanStdAcqCombination':
+        optimization_acquisition_parameters.base_acq_class = mfb.machinelearning.acquisition_functions.ExpectedImprovement
+
     if regression_type == "Sogpr":
         optimization_iterations = optimization_budget
         optimization_budget = None
@@ -399,12 +402,13 @@ if __name__ == "__main__":
             'regression_noise_fix': True,
             'optimization_trial': 1,
             'optimization_lf_cost': .0,
-            'optimization_acquisition_type': 'UpperConfidenceBound',
-            'optimization_acquisition_beta': 0.,
+            'optimization_acquisition_type': 'ExpectedImprovement',
+            'optimization_acquisition_beta': 0,
+            # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
-            'optimization_budget': 1,
+            'optimization_budget': 10,
         },
         dict_output={
             'y_rec': np.nan,

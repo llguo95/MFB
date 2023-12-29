@@ -196,6 +196,13 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         self.inverse_scale_output()
 
         # Build acquisition function
+        if self.parameter.acquisition.__name__ == 'MeanStdAcqCombination':
+            self.parameter.acquisition_hyperparameters.base_acq = self.parameter.acquisition_hyperparameters.base_acq_class(
+                surrogate_list=surrogate_list,
+                model=model,
+                **self.parameter.acquisition_hyperparameters.__dict__
+            )
+
         acquisition = self.parameter.acquisition(
             surrogate_list=surrogate_list,
             model=model,
@@ -262,29 +269,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             objective function to evaluate
         """
 
-        self._check_number_of_datapoints()
-
-        kernel_weights = np.array([1] * 3)
-        acq_weights = np.array([1] * 3)
-
-        stagnation = 0
-        stagnation_penalty = self._calculate_penalty()
-
-        flip_dict = {
-            'exploitation': 1,
-            'exploration': 1,
-        }
-
-        MeanStd_weights = flip_dict['exploitation'] * \
-            [(1, 0)] + flip_dict['exploration'] * [(0, 1)]
-
-        flip_strategy_period = len(MeanStd_weights)  # = 2
-        flip_strategy_iteration = 0
-        flip_improvement_strategy = []
-        flip_improvement_strategy_list = []
-
-        improvement = None
-        improvement_list = []
+        self._initialize_selection()
 
         start = time.time()
         for i in range(iterations):
@@ -293,38 +278,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             logging.info("job %d iteration %d / %d" %
                          (jobnumber, i + 1, iterations))
 
-            if (self.parameter.acquisition.__name__ == 'MeanStdCombination') and (flip_strategy_iteration == flip_strategy_period):
-                flip_improvement_strategy_list.append(
-                    flip_improvement_strategy)
-
-                exploitation_balance = flip_improvement_strategy.count(
-                    'exploitation') - flip_dict['exploitation']
-                exploration_balance = flip_improvement_strategy.count(
-                    'exploration') - flip_dict['exploration']
-
-                if exploitation_balance == 0:
-                    flip_dict['exploitation'] += 2
-                else:
-                    flip_dict['exploitation'] = max(
-                        1, flip_dict['exploitation'] - 1)
-
-                if exploration_balance == 0:
-                    flip_dict['exploitation'] += 1
-                    flip_dict['exploration'] += 1
-                else:
-                    flip_dict['exploration'] = max(
-                        1, flip_dict['exploration'] - 1)
-
-                MeanStd_weights = flip_dict['exploitation'] * \
-                    [(1, 0)] + flip_dict['exploration'] * [(0, 1)]
-                flip_strategy_period = len(MeanStd_weights)
-                flip_strategy_iteration = 0
-                flip_improvement_strategy = []
-
-            # Setting kernel and acquisition
-            acq_index, kernel_index = self._set_bo_hyperparameters(
-                acq_weights, kernel_weights, MeanStd_weights, flip_strategy_iteration,
-            )
+            self._update_selection()
 
             # Perform the update step
             x, y, surrogate, acquisition, scaler = self.update_step(
@@ -340,7 +294,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 plot_iteration(function=function_plot, train_data=self.data, surrogate=surrogate, acquisition=acquisition,
                                scaler=scaler, iteration=i,)
 
-            # Set parameters based on maximization or minimization problem
+            # Set values based on maximization or minimization problem
             if self.parameter.acquisition_hyperparameters.maximize:
                 flip = 1
                 opt_val = self.data.get_output_data().values.max()
@@ -350,56 +304,27 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform actions based on new optimum found
             if bool(flip * float(y) > flip * opt_val):
-                logging.info('New optimum found.')
-                new_improvement = np.abs(float(y) - opt_val)
-                if improvement is None:
-                    improvement = new_improvement
-                improvement_list.append(new_improvement)
+                logging.info('job %d: new optimum found.' % jobnumber)
 
-                if self.parameter.acquisition.__name__ == 'MeanStdCombination':
-                    if flip_strategy_iteration < flip_dict['exploitation']:
-                        flip_improvement_strategy.append('exploitation')
-                    else:
-                        flip_improvement_strategy.append('exploration')
+                self.parameter.acquisition_hyperparameters.stagnation = 0
+                self.parameter.acquisition_hyperparameters.penalty = self._calculate_penalty()
 
-                if self.parameter.hyperparameter_selection == "multinomial":
-                    acq_weights[acq_index] += 1
-                    kernel_weights[kernel_index] += 1
+                self._improvement_selection()
 
-                stagnation = 0
-                stagnation_penalty = self._calculate_penalty()
             else:
-                stagnation += 1
-
-            self.parameter.acquisition_hyperparameters.stagnation = stagnation
-            self.parameter.acquisition_hyperparameters.penalty = stagnation_penalty
+                self.parameter.acquisition_hyperparameters.stagnation += 1
 
             try:
-                # jobnumber = function.jobnumber
                 function.iteration_number = i + 1
             except:
-                # jobnumber = 999999
                 pass
-
-            if self.parameter.hyperparameter_selection == "multinomial":
-                logging.info('job %d acquisition weights %s' %
-                             (jobnumber, str(acq_weights)))
-                logging.info('job %d kernel weights %s' %
-                             (jobnumber, str(kernel_weights)))
 
             self.add_iteration_to_data(x, y)
 
-            flip_strategy_iteration += 1
+            if self.parameter.hyperparameter_selection == 'scheduling':
+                self.parameter.scheduling_iteration += 1
 
         end = time.time()
-
-        if self.parameter.acquisition.__name__ == 'MeanStdCombination':
-            logging.info('job %d improvements through: %s' % (jobnumber, str(
-                [a for b in flip_improvement_strategy_list for a in b]
-            )))
-
-        logging.info('job %d (unscaled) improvement quantities = %s' %
-                     (jobnumber, str(improvement_list)))
 
         logging.info('job %d optimization time = %.3f' %
                      (jobnumber, (end - start)))
@@ -413,12 +338,35 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         return stagnation_penalty
 
-    def _set_bo_hyperparameters(
+    def _initialize_selection(self):
+        if self.parameter.hyperparameter_selection == 'multinomial':
+            self.parameter.kernel_weights = np.array([1] * 3)
+            self.parameter.acq_weights = np.array([1] * 3)
+        elif self.parameter.hyperparameter_selection == 'random':
+            ...
+        elif self.parameter.hyperparameter_selection == 'scheduling':
+            self.parameter.scheduling_dict = {
+                'exploitation': 1,
+                'exploration': 1,
+            }
+
+            self.parameter.MeanStd_weights = self.parameter.scheduling_dict['exploitation'] * \
+                [(1, 0)] + self.parameter.scheduling_dict['exploration'] * [(0, 1)]
+
+            self.parameter.scheduling_period = len(
+                self.parameter.MeanStd_weights)  # = 2
+            self.parameter.scheduling_iteration = 0
+            self.parameter.scheduling_strategy = []
+            self.parameter.scheduling_strategy_list = []
+        elif self.parameter.hyperparameter_selection == 'combination':
+            self.parameter.stagnation = 0
+            self.parameter.stagnation_penalty = self._calculate_penalty()
+        elif self.parameter.hyperparameter_selection == 'armed_bandits':
+            ...
+
+    # def _set_bo_hyperparameters(
+    def _update_selection(
             self,
-            acq_weights,
-            kernel_weights,
-            MeanStd_weights,
-            flip_strategy_iteration,
     ):
         kernels = [
             gpytorch.kernels.RBFKernel,
@@ -432,20 +380,21 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             mfb.machinelearning.acquisition_functions.UpperConfidenceBound,
         ]
 
-        acq_probs = acq_weights / np.sum(acq_weights)
-        acq_index = np.random.multinomial(1, acq_probs).argmax()
-
         if self.parameter.hyperparameter_selection == "multinomial":
-            acq_choice = acqs[acq_index]
+            acq_probs = self.parameter.acq_weights / \
+                np.sum(self.parameter.acq_weights)
+            self.parameter.acq_index = np.random.multinomial(
+                1, acq_probs).argmax()
+            acq_choice = acqs[self.parameter.acq_index]
+
+            kernel_probs = self.parameter.kernel_weights / \
+                np.sum(self.parameter.kernel_weights)
+            self.parameter.kernel_index = np.random.multinomial(
+                1, kernel_probs).argmax()
+            kernel_choice = kernels[self.parameter.kernel_index]
+
         elif self.parameter.hyperparameter_selection == "random":
             acq_choice = np.random.choice(acqs)
-
-        kernel_probs = kernel_weights / np.sum(kernel_weights)
-        kernel_index = np.random.multinomial(1, kernel_probs).argmax()
-
-        if self.parameter.hyperparameter_selection == "multinomial":
-            kernel_choice = kernels[kernel_index]
-        elif self.parameter.hyperparameter_selection == "random":
             kernel_choice = np.random.choice(kernels)
 
         if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
@@ -453,9 +402,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
                 kernel_choice()
             )
-        elif self.parameter.acquisition.__name__ == 'MeanStdCombination':
+        elif self.parameter.hyperparameter_selection == 'combination':
             self.parameter.acquisition = mfb.machinelearning.acquisition_functions.MeanStdCombination
-            mean_weight, std_weight = MeanStd_weights[flip_strategy_iteration]
+            mean_weight, std_weight = self.parameter.MeanStd_weights[
+                self.parameter.scheduling_iteration]
             if mean_weight == 1:
                 print('mean')
             else:
@@ -463,4 +413,44 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             self.parameter.acquisition_hyperparameters.mean_weight = mean_weight
             self.parameter.acquisition_hyperparameters.std_weight = std_weight
 
-        return acq_index, kernel_index
+        if (self.parameter.hyperparameter_selection == 'scheduling') and (self.parameter.scheduling_iteration == self.parameter.scheduling_period):
+            self.parameter.scheduling_strategy_list.append(
+                self.parameter.scheduling_strategy)
+
+            print(self.parameter.scheduling_strategy)
+            print(self.parameter.scheduling_strategy_list)
+            exploitation_balance = self.parameter.scheduling_strategy.count(
+                'exploitation') - self.parameter.scheduling_dict['exploitation']
+            exploration_balance = self.parameter.scheduling_strategy.count(
+                'exploration') - self.parameter.scheduling_dict['exploration']
+
+            if exploitation_balance == 0:
+                self.parameter.scheduling_dict['exploitation'] += 2
+            else:
+                self.parameter.scheduling_dict['exploitation'] = max(
+                    1, self.parameter.scheduling_dict['exploitation'] - 1)
+
+            if exploration_balance == 0:
+                self.parameter.scheduling_dict['exploitation'] += 1
+                self.parameter.scheduling_dict['exploration'] += 1
+            else:
+                self.parameter.scheduling_dict['exploration'] = max(
+                    1, self.parameter.scheduling_dict['exploration'] - 1)
+
+            self.parameter.MeanStd_weights = self.parameter.scheduling_dict['exploitation'] * \
+                [(1, 0)] + self.parameter.scheduling_dict['exploration'] * [(0, 1)]
+            self.parameter.scheduling_period = len(
+                self.parameter.MeanStd_weights)
+            self.parameter.scheduling_iteration = 0
+            self.parameter.scheduling_strategy = []
+
+    def _improvement_selection(self):
+        if self.parameter.hyperparameter_selection == 'scheduling':
+            if self.parameter.scheduling_iteration < self.parameter.scheduling_dict['exploitation']:
+                self.parameter.scheduling_strategy.append('exploitation')
+            else:
+                self.parameter.scheduling_strategy.append('exploration')
+
+        if self.parameter.hyperparameter_selection == "multinomial":
+            self.parameter.acq_weights[self.parameter.acq_index] += 1
+            self.parameter.kernel_weights[self.parameter.kernel_index] += 1
