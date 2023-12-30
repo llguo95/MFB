@@ -192,6 +192,9 @@ def benchmark_bo_function(
         optimization_iterations = optimization_budget
         optimization_budget = None
 
+        if optimization_acquisition_type == 'apdaptive':
+            optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
+
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
         )
