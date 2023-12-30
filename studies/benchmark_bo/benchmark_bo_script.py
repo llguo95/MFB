@@ -192,7 +192,7 @@ def benchmark_bo_function(
         optimization_iterations = optimization_budget
         optimization_budget = None
 
-        if optimization_acquisition_type == 'apdaptive':
+        if optimization_acquisition_type == 'adaptive':
             optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
 
         optimization_acquisition_class = getattr(
