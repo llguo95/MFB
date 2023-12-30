@@ -364,7 +364,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         elif self.parameter.hyperparameter_selection == 'armed_bandits':
             ...
 
-    # def _set_bo_hyperparameters(
     def _update_selection(
             self,
     ):
@@ -393,56 +392,57 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 1, kernel_probs).argmax()
             kernel_choice = kernels[self.parameter.kernel_index]
 
-        elif self.parameter.hyperparameter_selection == "random":
+        if self.parameter.hyperparameter_selection == "random":
             acq_choice = np.random.choice(acqs)
             kernel_choice = np.random.choice(kernels)
 
         if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
             self.parameter.acquisition = acq_choice
-            self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
-                kernel_choice()
-            )
-        elif self.parameter.hyperparameter_selection == 'combination':
-            self.parameter.acquisition = mfb.machinelearning.acquisition_functions.MeanStdCombination
-            mean_weight, std_weight = self.parameter.MeanStd_weights[
-                self.parameter.scheduling_iteration]
-            if mean_weight == 1:
-                print('mean')
+            # self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
+            #     kernel_choice()
+            # )
+
+        if self.parameter.hyperparameter_selection == 'scheduling':
+            if self.parameter.scheduling_iteration == self.parameter.scheduling_period:
+                self.parameter.scheduling_strategy_list.append(
+                    self.parameter.scheduling_strategy)
+
+                # print(self.parameter.scheduling_strategy)
+                # print(self.parameter.scheduling_strategy_list)
+                exploitation_balance = self.parameter.scheduling_strategy.count(
+                    'exploitation') - self.parameter.scheduling_dict['exploitation']
+                exploration_balance = self.parameter.scheduling_strategy.count(
+                    'exploration') - self.parameter.scheduling_dict['exploration']
+
+                if exploitation_balance == 0:
+                    self.parameter.scheduling_dict['exploitation'] += 2
+                else:
+                    self.parameter.scheduling_dict['exploitation'] = max(
+                        1, self.parameter.scheduling_dict['exploitation'] - 1)
+
+                if exploration_balance == 0:
+                    self.parameter.scheduling_dict['exploitation'] += 1
+                    self.parameter.scheduling_dict['exploration'] += 1
+                else:
+                    self.parameter.scheduling_dict['exploration'] = max(
+                        1, self.parameter.scheduling_dict['exploration'] - 1)
+
+                self.parameter.MeanStd_weights = self.parameter.scheduling_dict['exploitation'] * \
+                    [(1, 0)] + self.parameter.scheduling_dict['exploration'] * [(0, 1)]
+                self.parameter.scheduling_period = len(
+                    self.parameter.MeanStd_weights)
+                self.parameter.scheduling_iteration = 0
+                self.parameter.scheduling_strategy = []
             else:
-                print('std')
-            self.parameter.acquisition_hyperparameters.mean_weight = mean_weight
-            self.parameter.acquisition_hyperparameters.std_weight = std_weight
-
-        if (self.parameter.hyperparameter_selection == 'scheduling') and (self.parameter.scheduling_iteration == self.parameter.scheduling_period):
-            self.parameter.scheduling_strategy_list.append(
-                self.parameter.scheduling_strategy)
-
-            print(self.parameter.scheduling_strategy)
-            print(self.parameter.scheduling_strategy_list)
-            exploitation_balance = self.parameter.scheduling_strategy.count(
-                'exploitation') - self.parameter.scheduling_dict['exploitation']
-            exploration_balance = self.parameter.scheduling_strategy.count(
-                'exploration') - self.parameter.scheduling_dict['exploration']
-
-            if exploitation_balance == 0:
-                self.parameter.scheduling_dict['exploitation'] += 2
-            else:
-                self.parameter.scheduling_dict['exploitation'] = max(
-                    1, self.parameter.scheduling_dict['exploitation'] - 1)
-
-            if exploration_balance == 0:
-                self.parameter.scheduling_dict['exploitation'] += 1
-                self.parameter.scheduling_dict['exploration'] += 1
-            else:
-                self.parameter.scheduling_dict['exploration'] = max(
-                    1, self.parameter.scheduling_dict['exploration'] - 1)
-
-            self.parameter.MeanStd_weights = self.parameter.scheduling_dict['exploitation'] * \
-                [(1, 0)] + self.parameter.scheduling_dict['exploration'] * [(0, 1)]
-            self.parameter.scheduling_period = len(
-                self.parameter.MeanStd_weights)
-            self.parameter.scheduling_iteration = 0
-            self.parameter.scheduling_strategy = []
+                self.parameter.acquisition = mfb.machinelearning.acquisition_functions.MeanStdCombination
+                mean_weight, std_weight = self.parameter.MeanStd_weights[
+                    self.parameter.scheduling_iteration]
+                # if mean_weight == 1:
+                #     print('mean')
+                # else:
+                #     print('std')
+                self.parameter.acquisition_hyperparameters.mean_weight = mean_weight
+                self.parameter.acquisition_hyperparameters.std_weight = std_weight
 
     def _improvement_selection(self):
         if self.parameter.hyperparameter_selection == 'scheduling':
