@@ -398,6 +398,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
             self.parameter.acquisition = acq_choice
+            if acq_choice.__name__ == 'UpperConfidenceBound':
+                self.parameter.acquisition_hyperparameters.beta = 2.
             # self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
             #     kernel_choice()
             # )

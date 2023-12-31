@@ -94,14 +94,14 @@ regression_noise_fix_categories : [
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
   # "ExpectedImprovement",
-  "UpperConfidenceBound",
+  # "UpperConfidenceBound",
   "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "multinomial",
   "random",
-  "fixed",
+  # "fixed",
   "scheduling",
 ]
 
@@ -111,8 +111,8 @@ optimization_regression_bma_categories: [
 ]
 
 optimization_acquisition_beta_categories: [
-  # "0.0",
-  "-1.0",
+  "0.0",
+  # "-1.0",
 ]
 
 optimization_iterations_categories: [
