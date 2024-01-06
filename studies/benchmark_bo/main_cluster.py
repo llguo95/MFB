@@ -48,14 +48,19 @@ def main(config):
 
         df_input_filter4 = df_input_filter3.drop(
             df_input_filter3.loc[
-                ((df_input_filter3.input.optimization_hyperparameter_selection == "random") |
-                 (df_input_filter3.input.optimization_hyperparameter_selection == "multinomial") |
-                 (df_input_filter3.input.optimization_hyperparameter_selection == "scheduling")) &
-                (df_input_filter3.input.optimization_acquisition_type != "adaptive")
+                (df_input_filter3.input.optimization_acquisition_type == "adaptive") &
+                (df_input_filter3.input.optimization_hyperparameter_selection == "fixed")
             ].index
         ).reset_index(drop=True)
 
-        data.add(data=df_input_filter4)
+        df_input_filter5 = df_input_filter4.drop(
+            df_input_filter4.loc[
+                (df_input_filter4.input.optimization_acquisition_type != "adaptive") &
+                (df_input_filter4.input.optimization_hyperparameter_selection != "fixed")
+            ].index
+        ).reset_index(drop=True)
+
+        data.add(data=df_input_filter5)
 
         # # Save input data
         input_data = data.get_input_data()

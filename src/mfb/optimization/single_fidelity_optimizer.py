@@ -5,17 +5,20 @@
 # =============================================================================
 
 # Standard
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import os
 import time
 from typing import Any, Tuple
 import logging
 from f3dasm.datageneration.functions.function import Function
 import gpytorch
 import mfb
-from mfb.machinelearning.acquisition_functions import UpperConfidenceBound
+from mfb.machinelearning.acquisition_functions import ExpectedImprovement, ProbabilityOfImprovement, UpperConfidenceBound
 from mfb.machinelearning.gpr import Sogpr, Sogpr_Parameters
 from mfb.optimization.acquisition_optimizer import Acquisition_Parameters, optimize_acquisition
+from mfb.sampling.sobolsequence_torch import SobolSequence_torch
 from sklearn.preprocessing import StandardScaler
+from scipy.spatial import distance_matrix
 
 # Third-party
 import numpy as np
@@ -54,9 +57,10 @@ class BayesianOptimizationTorch_Parameters(
     visualize_iteration: bool = False
     save_progress: bool = True
     history_file_name: str = 'history_sf'
-    # multinomial: bool = False
     hyperparameter_selection: str = "fixed"
     bma: bool = False
+    input_adaptive: bool = False
+    save_r2: bool = False
 
 
 @dataclass
@@ -121,7 +125,33 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         df_history.to_csv(history_file_name + '.csv')
 
-    def update_step(self, function: f3dasm.Function) -> Tuple:
+    def save_hyperparameter_progress(self, acquisition_name, jobnumber):
+        if not os.path.exists('acquisition_histories'):
+            os.mkdir('acquisition_histories')
+            df = pd.DataFrame(
+                columns=['Acquisition'], data=[acquisition_name]
+            )
+        else:
+            df = pd.read_csv(
+                'acquisition_histories/acquisition_history_%d.csv' % jobnumber, index_col=0)
+            df.loc[len(df.index)] = [acquisition_name]
+        df.to_csv(
+            'acquisition_histories/acquisition_history_%d.csv' % jobnumber)
+
+    def save_r2_progress(self, r2, jobnumber):
+        if not os.path.exists('r2_histories'):
+            os.mkdir('r2_histories')
+            df = pd.DataFrame(
+                columns=['r2'], data=[r2]
+            )
+        else:
+            df = pd.read_csv(
+                'r2_histories/r2_history_%d.csv' % jobnumber, index_col=0)
+            df.loc[len(df.index)] = [r2]
+        df.to_csv(
+            'r2_histories/r2_history_%d.csv' % jobnumber)
+
+    def update_step(self, function: f3dasm.Function, jobnumber: int = None) -> Tuple:
         """Update step for Bayesian optimization.
 
         Args:
@@ -190,6 +220,27 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
 
             surrogate = regressor.train()
+
+            if self.parameter.save_r2:
+                # ONLY use for synthetic (cheap) data
+
+                sampler = SobolSequence_torch(design=self.data.design, seed=0)
+                test_x_samples = sampler.get_samples(numsamples=512)
+                test_x = torch.tensor(
+                    test_x_samples.get_input_data().values).to(torch.float32)
+                observed_pred = surrogate.predict(test_x)
+
+                exact_y = function(
+                    test_x_samples.get_input_data().values)  # Expensive!
+
+                df = mfb.utils.gp_metrics(
+                    scaler=self.scaler,
+                    exact_y=exact_y.flatten(),
+                    observed_pred=observed_pred,
+                )
+
+                self.save_r2_progress(r2=df['2']['R^2_p'], jobnumber=jobnumber)
+
             model = surrogate.model
 
         # Reverse scale output training data
@@ -203,11 +254,77 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 **self.parameter.acquisition_hyperparameters.__dict__
             )
 
-        acquisition = self.parameter.acquisition(
-            surrogate_list=surrogate_list,
-            model=model,
-            **self.parameter.acquisition_hyperparameters.__dict__
-        )
+        if not self.parameter.input_adaptive:
+            acquisition = self.parameter.acquisition(
+                surrogate_list=surrogate_list,
+                model=model,
+                **self.parameter.acquisition_hyperparameters.__dict__
+            )
+
+            # Determine new points to be added to GP training data
+            new_x, _ = optimize_acquisition(
+                acquisition, function, dimensionality=self.dimensionality)
+
+        else:
+            input_values = self.data.get_input_data().values
+
+            exploitation_scores = []
+            new_x_candidates = []
+            acquisition_classes = [
+                ExpectedImprovement,
+                UpperConfidenceBound,
+                ProbabilityOfImprovement
+            ]
+
+            for acquisition_class in acquisition_classes:
+                if acquisition_class.__name__ == "UpperConfidenceBound":
+                    self.parameter.acquisition_hyperparameters.beta = (
+                        self.parameter.acquisition_hyperparameters.maximize * 2 - 1) * 2.
+                else:
+                    self.parameter.acquisition_hyperparameters.beta = 0.
+                acquisition = acquisition_class(
+                    surrogate_list=surrogate_list,
+                    model=model,
+                    **self.parameter.acquisition_hyperparameters.__dict__
+                )
+
+                # Determine new points to be added to GP training data
+                new_x, _ = optimize_acquisition(
+                    acquisition, function, dimensionality=self.dimensionality)
+                new_x_candidates.append(new_x)
+
+                # Calculate input-based minimum distances score
+                input_values_new = np.vstack((input_values.copy(), new_x))
+                dist_mat_new = distance_matrix(
+                    input_values_new, input_values_new)
+
+                dist_min_list = []
+                for dist_row in dist_mat_new[:-1, :-1]:
+                    dist_row_min = dist_row[dist_row > 0.].min()
+                    dist_min_list.append(dist_row_min)
+
+                dist_median = np.median(dist_min_list)
+                new_min = dist_mat_new[-1][dist_mat_new[-1] > 0.].min()
+                exploitation_scores.append(np.log10(dist_median / new_min))
+
+            accepted_indices = np.array(exploitation_scores) < 0.25
+            accepted_candidates = np.array(new_x_candidates)[accepted_indices]
+            accepted_acquisition_classes = np.array(
+                acquisition_classes)[accepted_indices]
+
+            if len(accepted_candidates) != 0:
+                accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
+                    self.parameter.acq_probs[accepted_indices])
+                new_x_index = np.random.multinomial(1, accepted_probs).argmax()
+                self.save_hyperparameter_progress(
+                    acquisition_name=accepted_acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
+                new_x = accepted_candidates[new_x_index]
+            else:
+                new_x_index = np.random.multinomial(
+                    1, self.parameter.acq_probs).argmax()
+                self.save_hyperparameter_progress(
+                    aqcuisition_name=acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
+                new_x = new_x_candidates[new_x_index]
 
         # Unnormalize best high-fidelity objective value
         self.parameter.acquisition_hyperparameters.best_f = float(self.scaler.inverse_transform(
@@ -216,29 +333,11 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
         ))
 
-        # Determine new points to be added to GP training data
-        new_x, _ = optimize_acquisition(
-            acquisition, function, dimensionality=self.dimensionality)
-
-        # logging.info("new_x (scaled) after optimize_acquisition %s" %
-        #              str(new_x))
-
         # Unscale candidate design
         lower, upper = function.scale_bounds.T
         new_x_unscaled = new_x * (upper - lower) + lower
-        # logging.info(
-        #     "new_x_unscaled for objective evaluation %s" % str(new_x_unscaled)
-        # )
 
         new_obj = function(new_x_unscaled)  # Expensive evaluation
-
-        # while bool(new_obj == 0.):
-        #     logging.error("No output found. Rerunning...")
-        #     new_x = np.random.rand(*new_x.shape)
-
-        #     # Unscale unit cube random design
-        #     new_x = new_x * (upper - lower) + lower
-        #     new_obj = function(new_x)
 
         try:
             function.iteration_number += 1
@@ -250,11 +349,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 new_x=new_x,
                 new_obj=new_obj, function=function
             )
-
-        # # Scale input recommendation to unit cube
-        # new_x = (new_x - lower) / (upper - lower)
-        # logging.info(
-        #     "new_x after scaling down to unit cube for training data %s" % str(new_x))
 
         return new_x, new_obj, surrogate, acquisition, self.scaler
 
@@ -282,7 +376,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform the update step
             x, y, surrogate, acquisition, scaler = self.update_step(
-                function=function
+                function=function, jobnumber=jobnumber
             )
 
             # Visualization
@@ -380,10 +474,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         ]
 
         if self.parameter.hyperparameter_selection == "multinomial":
-            acq_probs = self.parameter.acq_weights / \
+            self.parameter.acq_probs = self.parameter.acq_weights / \
                 np.sum(self.parameter.acq_weights)
             self.parameter.acq_index = np.random.multinomial(
-                1, acq_probs).argmax()
+                1, self.parameter.acq_probs).argmax()
             acq_choice = acqs[self.parameter.acq_index]
 
             kernel_probs = self.parameter.kernel_weights / \
@@ -399,7 +493,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
             self.parameter.acquisition = acq_choice
             if acq_choice.__name__ == 'UpperConfidenceBound':
-                self.parameter.acquisition_hyperparameters.beta = 2.
+                self.parameter.acquisition_hyperparameters.beta = (
+                    self.parameter.acquisition_hyperparameters.maximize * 2 - 1) * 2.
+            else:
+                self.parameter.acquisition_hyperparameters.beta = 0.
             # self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
             #     kernel_choice()
             # )

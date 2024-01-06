@@ -5,11 +5,11 @@ function_name_categories: [
   "Ackley",
   # "AlpineN1",
   "AlpineN2",
-  "Griewank",
-  "HappyCat",
+  # "Griewank",
+  # "HappyCat",
   "Levy",
   # "Michalewicz",
-  "Periodic",
+  # "Periodic",
   # "PermDBeta",
   # "Qing",
   # "Rastrigin",
@@ -19,7 +19,7 @@ function_name_categories: [
   # "Shubert",
   # "ShubertN3",
   # "ShubertN4",
-  "Sphere",
+  # "Sphere",
   # "StyblinskiTang",
   # "Thevenot",
   # "XinSheYangN2",
@@ -29,7 +29,8 @@ function_name_categories: [
 
 dimensionality_categories: [
   # "1",
-  # "3",
+  # "2",
+  "3",
   "5",
 ]
 
@@ -65,7 +66,8 @@ lf_cost_categories: [
 
 data_initial_doe_size_hf_categories: [
   "8",
-  "256",
+  "128",
+  # "256",
 ]
 
 data_initial_doe_size_lf_categories: [
@@ -93,16 +95,16 @@ regression_noise_fix_categories : [
 
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
-  # "ExpectedImprovement",
-  # "UpperConfidenceBound",
+  "ExpectedImprovement",
+  "UpperConfidenceBound",
   "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
+  "fixed",
   "multinomial",
-  "random",
-  # "fixed",
-  "scheduling",
+  # "random",
+  # "scheduling",
 ]
 
 optimization_regression_bma_categories: [
@@ -113,6 +115,7 @@ optimization_regression_bma_categories: [
 optimization_acquisition_beta_categories: [
   "0.0",
   # "-1.0",
+  # "-2.0",
 ]
 
 optimization_iterations_categories: [
@@ -121,6 +124,11 @@ optimization_iterations_categories: [
 
 optimization_budget_categories: [
   "150",
+]
+
+optimization_input_adaptive_categories: [
+  "True",
+  "False",
 ]
 
 design:
@@ -193,6 +201,10 @@ design:
     optimization_budget:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_budget_categories}
+    
+    optimization_input_adaptive:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_input_adaptive_categories}
 
   output_space:
     y_rec:

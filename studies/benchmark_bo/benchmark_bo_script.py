@@ -27,6 +27,7 @@ def benchmark_bo_function(
 
     # meta
     data_analytic = True
+    save_r2 = True
 
     # Regression-related
     # design
@@ -53,6 +54,7 @@ def benchmark_bo_function(
     optimization_acquisition_beta = design.get('optimization_acquisition_beta')
     optimization_iterations = design.get('optimization_iterations')
     optimization_budget = design.get('optimization_budget')
+    optimization_input_adaptive = design.get('optimization_input_adaptive')
 
     # meta
     optimization_maximize = False
@@ -63,28 +65,6 @@ def benchmark_bo_function(
 
     # Data-related
     # derivative
-    # if regression_type == 'Sogpr':
-    #     data_initial_doe_size_hf = min(3 ** data_dimensionality, 27)
-    # else:
-    #     data_initial_doe_size_hf = min(4 ** data_dimensionality // 2, 32)
-
-    # if data_initial_doe_size_hf_override is not None:
-    #     data_initial_doe_size_hf = data_initial_doe_size_hf_override
-
-    # design.set('n_init_hf', data_initial_doe_size_hf)
-
-    # data_initial_doe_size_lf = int(
-    #     data_initial_doe_size_hf / optimization_lf_cost  # 1/2 of initial HF DoE replaced
-    # )
-
-    # if data_initial_doe_size_lf_override is not None:
-    #     data_initial_doe_size_lf = data_initial_doe_size_lf_override
-
-    # if regression_type == 'Sogpr':
-    #     design.set('n_init_lf', 0)
-    # else:
-    #     design.set('n_init_lf', data_initial_doe_size_lf)
-
     data_seed = optimization_trial
 
     if data_analytic:
@@ -104,21 +84,6 @@ def benchmark_bo_function(
 
     # Optimization-related
     # derivative
-    # optimization_iterations = min(30 * 5 ** (data_dimensionality - 1), 750)
-    # design.set("optimization_iterations", optimization_iterations)
-    # if optimization_budget_override is None:
-    #     optimization_budget = min(6 * 5 ** (data_dimensionality - 1), 150)
-    # else:
-    #     optimization_budget = optimization_budget_override
-    # design.set("optimization_budget", optimization_budget)
-
-    # if "ImprovementInterpolation" in optimization_acquisition_type:
-    #     beta = 5. - 3 * optimization_acquisition_exploration
-    # el
-    #     beta = optimization_acquisition_exploration
-    # else:
-    #     beta = -optimization_acquisition_exploration
-    # design.set("optimization_acquisition_beta", beta)
     if "UpperConfidenceBound" in optimization_acquisition_type:
         optimization_acquisition_beta *= -1
 
@@ -358,6 +323,8 @@ def benchmark_bo_function(
         hyperparameter_selection=optimization_hyperparameter_selection,
         bma=optimization_regression_bma,
         visualize_iteration=visualize_iteration,
+        input_adaptive=optimization_input_adaptive,
+        save_r2=save_r2,
     )
 
     #######################
@@ -394,11 +361,11 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 1,
+            'data_dimensionality': 5,
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.9,
-            'data_initial_doe_size_hf': 2,
+            'data_initial_doe_size_hf': 32,
             'data_initial_doe_size_lf': 1,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
@@ -408,10 +375,11 @@ if __name__ == "__main__":
             'optimization_acquisition_type': 'ExpectedImprovement',
             'optimization_acquisition_beta': 0,
             # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
-            'optimization_hyperparameter_selection': 'fixed',
+            'optimization_hyperparameter_selection': 'multinomial',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
-            'optimization_budget': 10,
+            'optimization_budget': 5,
+            'optimization_input_adaptive': True,
         },
         dict_output={
             'y_rec': np.nan,
@@ -421,8 +389,8 @@ if __name__ == "__main__":
 
     design = benchmark_bo_function(
         design,
-        data_initial_regional=False,
-        visualize_iteration=True,
+        data_initial_regional=True,
+        visualize_iteration=False,
     )
     logging.info(design.output_data)
 
