@@ -48,7 +48,8 @@ def main(config):
 
         df_input_filter4 = df_input_filter3.drop(
             df_input_filter3.loc[
-                (df_input_filter3.input.optimization_acquisition_type == "adaptive") &
+                ((df_input_filter3.input.optimization_acquisition_type == "adaptive") |
+                 (df_input_filter3.input.optimization_input_adaptive == "True")) &
                 (df_input_filter3.input.optimization_hyperparameter_selection == "fixed")
             ].index
         ).reset_index(drop=True)
