@@ -325,7 +325,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 new_x_index = np.random.multinomial(
                     1, self.parameter.acq_probs).argmax()
                 self.save_hyperparameter_progress(
-                    aqcuisition_name=acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
+                    acquisition_name=acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
                 new_x = new_x_candidates[new_x_index]
 
         # Unnormalize best high-fidelity objective value
