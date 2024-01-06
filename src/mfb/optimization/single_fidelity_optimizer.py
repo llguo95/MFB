@@ -128,7 +128,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
     def save_hyperparameter_progress(self, acquisition_name, jobnumber):
         if not os.path.exists('acquisition_histories'):
             os.mkdir('acquisition_histories')
-        if not os.path.exists('acquisition_histories/acquisition_history_%d.csv'):
+        if not os.path.exists('acquisition_histories/acquisition_history_%d.csv' % jobnumber):
             df = pd.DataFrame(
                 columns=['Acquisition'], data=[acquisition_name]
             )
@@ -142,7 +142,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
     def save_r2_progress(self, r2, jobnumber):
         if not os.path.exists('r2_histories'):
             os.mkdir('r2_histories')
-        if not os.path.exists('r2_histories/r2_history_%d.csv'):
+        if not os.path.exists('r2_histories/r2_history_%d.csv' % jobnumber):
             df = pd.DataFrame(
                 columns=['r2'], data=[r2]
             )
