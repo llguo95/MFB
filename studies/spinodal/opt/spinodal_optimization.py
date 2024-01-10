@@ -219,7 +219,7 @@ def spinodal_opt(
 
         input_arr = data_initial_doe.input[
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
-        ].drop(data_fidelity_parameter_name, axis=1).values
+        ].drop([data_fidelity_parameter_name, 'scale_factor', 'time_max', 'time_step'], axis=1).values
 
         # Scale the input data
         lower, upper = bounds.T
