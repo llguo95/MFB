@@ -2,29 +2,36 @@ defaults:
   - override hydra/job_logging: custom.yaml
 
 function_name_categories: [
-  "Ackley",
-  # "AlpineN1",
-  "AlpineN2",
-  # "Griewank",
-  # "HappyCat",
-  "Levy",
-  # "Michalewicz",
-  # "Periodic",
-  # "PermDBeta",
-  # "Qing",
-  # "Rastrigin",
-  # "Ridge",
-  # "Salomon",
-  "Schwefel",
-  # "Shubert",
-  # "ShubertN3",
-  # "ShubertN4",
-  # "Sphere",
-  # "StyblinskiTang",
-  # "Thevenot",
-  # "XinSheYangN2",
-  # "XinSheYangN3",
-  # "XinSheYangN4",
+  # "Ackley",
+  "AlpineN1",
+  # "AlpineN2",
+  "Brown", # Convex
+  "DixonPrice", # Convex
+  "Exponential", # Convex
+  "Griewank",
+  "HappyCat",
+  # "Levy",
+  "Michalewicz",
+  "Periodic",
+  "PermDBeta",
+  "Qing",
+  "Rastrigin",
+  "Ridge",
+  "RotatedHyperEllipsoid", # Convex
+  "Salomon",
+  # "Schwefel",
+  "Schwefel2_21", # Convex
+  "Schwefel2_22", # Convex
+  "Schwefel2_23", # Convex
+  "Shubert",
+  "ShubertN3",
+  "ShubertN4",
+  "Sphere", # Convex
+  "StyblinskiTang",
+  "Thevenot",
+  "XinSheYangN2",
+  "XinSheYangN3",
+  "XinSheYangN4",
 ]
 
 dimensionality_categories: [
@@ -103,7 +110,7 @@ optimization_acquisition_type_categories: [
 optimization_hyperparameter_selection_categories: [
   "fixed",
   "multinomial",
-  # "random",
+  "random",
   # "scheduling",
 ]
 
@@ -127,7 +134,7 @@ optimization_budget_categories: [
 ]
 
 optimization_input_adaptive_categories: [
-  "True",
+  # "True",
   "False",
 ]
 

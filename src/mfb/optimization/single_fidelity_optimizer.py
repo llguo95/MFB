@@ -309,7 +309,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 new_min = dist_mat_new[-1][dist_mat_new[-1] > 0.].min()
                 exploitation_scores.append(np.log10(dist_median / new_min))
 
+            # Reject acquisition candidates based on exploitation scores
             accepted_indices = np.array(exploitation_scores) < 0.25
+
             accepted_candidates = np.array(new_x_candidates)[accepted_indices]
             accepted_acquisition_classes = np.array(
                 acquisition_classes)[accepted_indices]
