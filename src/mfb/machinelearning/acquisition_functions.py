@@ -15,6 +15,7 @@ implemented. (optional)
 
 # Standard
 from typing import Any, Union
+from scipy.stats import norm
 
 import torch
 import botorch
@@ -145,6 +146,7 @@ class ExpectedImprovement(Acquisition):
         beta: float = 0,
         maximize: bool = True,
         surrogate_list=None,
+        log=False,
         **kwargs,
     ) -> None:
         r"""Single-outcome Expected Improvement (analytic).
@@ -164,6 +166,7 @@ class ExpectedImprovement(Acquisition):
         self.best_f = best_f
         self.beta = beta
         self.surrogate_list = surrogate_list
+        self.log = log
 
     def __call__(self, X: torch.Tensor) -> torch.Tensor:
         r"""Evaluate Expected Improvement on the candidate set X.
@@ -219,27 +222,21 @@ class ExpectedImprovement(Acquisition):
 
             sigma = observed_pred.variance.abs().sqrt()
 
-        # # # Get into evaluation (predictive posterior) mode
-        # # self.model.eval()
-        # # self.model.likelihood.eval()
-
-        # # # Test points are regularly spaced along [0,1]
-        # # # Make predictions by feeding model through likelihood
-        # with torch.no_grad(), gpytorch.settings.fast_pred_var():
-        #     observed_pred = self.model.likelihood(
-        #         self.model(X[None, :].to(torch.float32)))
-
-        # mean = observed_pred.mean
-        # sigma = observed_pred.variance.abs().sqrt()
-
         u = (mean - self.best_f.expand_as(mean) - self.beta) / sigma
         if not self.maximize:
             u = -u
-        normal = torch.distributions.Normal(
-            torch.zeros_like(u), torch.ones_like(u))
-        ucdf = normal.cdf(u)
-        updf = torch.exp(normal.log_prob(u))
-        ei = sigma * (updf + u * ucdf)
+
+        if self.log:
+            ei = botorch.acquisition.analytic._log_ei_helper(u) + sigma.log()
+            # ei = logh(u) + torch.log(sigma)
+            # ei = torch.exp(logh(u)) * sigma
+        else:
+            normal = torch.distributions.Normal(
+                torch.zeros_like(u), torch.ones_like(u))
+            ucdf = normal.cdf(u)
+            updf = torch.exp(normal.log_prob(u))
+            ei = sigma * (updf + u * ucdf)
+            # ei = torch.log(ei + 1e-6)
         return ei
 
 
@@ -362,6 +359,68 @@ class MeanStdCombination(Acquisition):
         variance = observed_pred.variance
 
         res = self.mean_weight * mean + self.std_weight * variance.abs().sqrt()
+
+        return res.flatten()
+
+
+class MeanStdAcqCombination(Acquisition):
+
+    def __init__(
+        self,
+        model: botorch.models.model.Model,
+        base_acq: Any,
+        mean_weight: torch.Tensor,
+        std_weight: torch.Tensor,
+        acq_weight: torch.Tensor,
+        maximize: bool = True,
+        **kwargs,
+    ) -> None:
+        r"""Single-outcome Mean-Standard Deviation Combination.
+
+        Args:
+            model: A fitted single-outcome GP model (must be in batch mode if
+                candidate sets X will be)
+            stagnation: Positive number indicating the cost expended since the previous improvement.
+            unit_map: Maps the stagnation parameter into the unit interval.
+            maximize: If True, consider the problem a maximization problem.
+        """
+        self.maximize = maximize
+        self.model = model
+        self.base_acq = base_acq
+        self.mean_weight = mean_weight
+        self.std_weight = std_weight
+        self.acq_weight = acq_weight
+
+    def __call__(self, X: torch.Tensor) -> torch.Tensor:
+        r"""Evaluate Mean-Standard deviation Combination on the candidate set X.
+
+        Args:
+            X: A `(b1 x ... bk) x 1 x d`-dim
+            batched tensor of `d`-dim design points.
+
+        Returns:
+            A `(b1 x ... bk)`-dim tensor of Upper Confidence Bound values at
+            the given design points `X`.
+        """
+        # Get into evaluation (predictive posterior) mode
+        self.model.eval()
+        self.model.likelihood.eval()
+
+        with gpytorch.settings.fast_pred_var():
+            observed_pred = self.model.likelihood(
+                self.model(X[None, :].to(torch.float32)))
+
+        mean = observed_pred.mean
+
+        if not self.maximize:
+            mean = -mean
+
+        variance = observed_pred.variance
+
+        acq_value = self.base_acq(X)
+
+        res = self.mean_weight * mean + self.std_weight * \
+            variance.abs().sqrt() + self.acq_weight * acq_value
 
         return res.flatten()
 
@@ -855,3 +914,40 @@ class VFImprovementInterpolation():
         self.interpolation_weight = interpolation_weight
 
         return float(interpolation_weight)
+
+
+def logerfcx_1d(x):
+    if x < 0:
+        y = torch.log(torch.erfc(x))
+    else:
+        y = torch.log(torch.special.erfcx(x))
+    return y
+
+
+def log1mexp_1d(x):
+    if x > -torch.log(torch.tensor(2)):
+        y = torch.log(-torch.expm1(x))
+    else:
+        y = torch.log1p(-torch.exp(x))
+    return y
+
+
+def logh_1d(z):
+    dist = torch.distributions.normal.Normal(0, 1)
+    if z > -1:
+        y = torch.log(torch.exp(dist.log_prob(z)) + z * dist.cdf(z))
+    else:
+        y = -z * z / 2 - torch.log(torch.tensor(2 * torch.pi)) / 2 + log1mexp_1d(
+            logerfcx_1d(-z / torch.sqrt(torch.tensor(2))) * torch.abs(z) +
+            torch.log(torch.tensor(torch.pi / 2)) / 2
+        )
+    return y
+
+
+def logh(x):
+    if len(x.shape) == 1:
+        y = logh_1d(x)
+    else:
+        y = torch.stack([logh_1d(xi) for xi in x.flatten()])
+        # y = np.apply_along_axis(func1d=logh_1d, axis=1, arr=x)
+    return y

@@ -36,9 +36,12 @@ class Acquisition_Parameters():
     maximize: bool = False
     mean_weight: float = .5
     std_weight: float = .5
+    acq_weight: float = .5
+    log: bool = True
+    acq_restarts: int = 1
 
 
-def optimize_acquisition(acq_f, function, dimensionality=None,):
+def optimize_acquisition(acq_f, function, dimensionality=None, acq_restarts=1):
     """Method to optimize an acquisition function over a given domain.
 
     Args:
@@ -56,34 +59,58 @@ def optimize_acquisition(acq_f, function, dimensionality=None,):
     if dimensionality is None:
         dimensionality = function.dimensionality
 
-    n_trial = 1
+    # Number of optimization trials (restarts)
+    # n_trial = dimensionality
+    n_trial = acq_restarts
+    # n_trial = acq_f.parameter
+
+    # Initialize trial values
     x0s = torch.rand(n_trial, dimensionality)
     acq_val = -torch.inf
     new_x = None
 
-    for x0 in x0s:
+    for i, x0 in enumerate(x0s):
+        # print(i)
         x0.requires_grad_()
-        optimizer = torch.optim.SGD(params=[x0], lr=.025, maximize=True)
 
+        # Define the optimizer
+        # optimizer = torch.optim.Adam(params=[x0], lr=.1)
+        # optimizer = torch.optim.SGD(params=[x0], lr=.1)
+        optimizer = torch.optim.LBFGS(params=[x0], lr=.05)
+
+        # For each trial, initialize cap values
         x0_max = None
         loss_max = -torch.inf
-        for _ in range(100):
+
+        def closure():
             optimizer.zero_grad()
-            loss = acq_f(x0)[0]
-            if loss > loss_max:
-                loss_max = loss.clone()
-                x0_max = x0.clone()
-                # print(x0_max, loss_max.item())
+            loss = -acq_f(x0)[0]  # maximizing <=> minimizing the negative
+            # loss = -acq_f.forward(x0[None, :])[0]
             loss.backward()
-            optimizer.step()
+            return loss
+
+        for _ in range(50):
+            # Take a step defined within the closure
+            optimizer.step(closure=closure)
+
             with torch.no_grad():
+                # Clamp between (scaled) design boundaries (unit cube) first
                 x0[:] = x0.clamp(0, 1)
 
+            # Record the correct (non-negated) acquisition value for maximization
+            loss = acq_f(x0)[0]
+            if loss > loss_max:
+                # For each step, record the incumbent if any
+                loss_max = loss.clone()
+                x0_max = x0.clone()
+                print(x0_max.tolist(), loss_max.item())
+
         if loss_max > acq_val:
-            # print(x0, loss.item())
+            # For each trial, record the incumbent if any
             acq_val = loss_max.clone()
             new_x = x0_max.clone()
 
+    # Return the best value found across all trials and iterations
     new_x = new_x.detach().numpy()[None, :]
     acq_val = acq_val.detach().numpy().item()
 

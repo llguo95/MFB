@@ -27,7 +27,7 @@ import f3dasm
 import torch
 
 # Local
-from ..utils import plot_iteration
+from ..utils import plot_iteration, plot_ada_input
 
 
 #                                                          Authorship & Credits
@@ -59,8 +59,10 @@ class BayesianOptimizationTorch_Parameters(
     history_file_name: str = 'history_sf'
     hyperparameter_selection: str = "fixed"
     bma: bool = False
-    input_adaptive: bool = False
     save_r2: bool = False
+    input_distance_threshold: float = None
+    input_distance_threshold_end: float = None
+    iterations: int = None
 
 
 @dataclass
@@ -153,7 +155,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         df.to_csv(
             'r2_histories/r2_history_%d.csv' % jobnumber)
 
-    def update_step(self, function: f3dasm.Function, jobnumber: int = None) -> Tuple:
+    def update_step(self, function: f3dasm.Function, jobnumber: int = None, iteration: int = None,) -> Tuple:
         """Update step for Bayesian optimization.
 
         Args:
@@ -256,7 +258,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 **self.parameter.acquisition_hyperparameters.__dict__
             )
 
-        if not self.parameter.input_adaptive:
+        if self.parameter.input_distance_threshold is None or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 surrogate_list=surrogate_list,
                 model=model,
@@ -265,7 +267,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Determine new points to be added to GP training data
             new_x, _ = optimize_acquisition(
-                acquisition, function, dimensionality=self.dimensionality)
+                acquisition, function, dimensionality=self.dimensionality, acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts)
 
         else:
             input_values = self.data.get_input_data().values
@@ -307,25 +309,72 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 dist_median = np.median(dist_min_list)
                 new_min = dist_mat_new[-1][dist_mat_new[-1] > 0.].min()
-                exploitation_scores.append(np.log10(dist_median / new_min))
 
-            # Reject acquisition candidates based on exploitation scores
-            accepted_indices = np.array(exploitation_scores) < 0.25
+                # Calculate exploitation score in (-inf, +inf)
+                exploitation_score = np.log10(dist_median / new_min)
+
+                exploitation_scores.append(exploitation_score)
+
+            if self.parameter.input_distance_threshold is None:
+                threshold = 0.25
+            elif self.parameter.input_distance_threshold_end is None:
+                threshold = self.parameter.input_distance_threshold
+            else:
+                threshold = iteration / self.parameter.iterations * \
+                    self.parameter.input_distance_threshold_end + \
+                    (1 - iteration / self.parameter.iterations) * \
+                    self.parameter.input_distance_threshold
+
+            if self.dimensionality == 2 and self.parameter.visualize_iteration:
+                plot_ada_input(
+                    x=input_values[:, 0],
+                    y=input_values[:, 1],
+                    threshold=threshold,
+                    dist_median=dist_median,
+                    new_x_candidates=new_x_candidates
+                )
+
+            # if self.parameter.input_distance_threshold_end is not None:
+            #     self.parameter.input_distance_threshold = iteration / self.parameter.iterations * \
+            #         self.parameter.input_distance_threshold_end + \
+            #         (1 - iteration / self.parameter.iterations) * 0.25
+
+            # Accept acquisition candidates based on exploitation scores and threshold
+            accepted_indices = np.array(
+                exploitation_scores) < threshold
 
             accepted_candidates = np.array(new_x_candidates)[accepted_indices]
             accepted_acquisition_classes = np.array(
                 acquisition_classes)[accepted_indices]
 
             if len(accepted_candidates) != 0:
+                # Select candidate randomly from accepted candidates
                 accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
                     self.parameter.acq_probs[accepted_indices])
-                new_x_index = np.random.multinomial(1, accepted_probs).argmax()
+                if self.parameter.hyperparameter_selection == 'multinomial':
+                    new_x_index = np.random.multinomial(
+                        1, accepted_probs).argmax()
+                elif self.parameter.hyperparameter_selection == 'random':
+                    new_x_index = np.random.choice(range(len(accepted_probs)))
                 self.save_hyperparameter_progress(
                     acquisition_name=accepted_acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
                 new_x = accepted_candidates[new_x_index]
             else:
-                new_x_index = np.random.multinomial(
-                    1, self.parameter.acq_probs).argmax()
+                # Select candidate randomly if there are no acceptable candidates, and make note
+                logging.info(
+                    "job %d iteration %d / %d: No acceptable candidate with threshold %f. Selecting randomly." % (
+                        jobnumber, iteration +
+                        1, self.parameter.iterations, self.parameter.input_distance_threshold
+                    )
+                )
+
+                if self.parameter.hyperparameter_selection == 'multinomial':
+                    new_x_index = np.random.multinomial(
+                        1, self.parameter.acq_probs).argmax()
+                elif self.parameter.hyperparameter_selection == 'random':
+                    new_x_index = np.random.choice(
+                        range(len(self.parameter.acq_probs))
+                    )
                 self.save_hyperparameter_progress(
                     acquisition_name=acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
                 new_x = new_x_candidates[new_x_index]
@@ -369,6 +418,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         self._initialize_selection()
 
+        self.parameter.iterations = iterations
+
         start = time.time()
         for i in range(iterations):
 
@@ -380,7 +431,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform the update step
             x, y, surrogate, acquisition, scaler = self.update_step(
-                function=function, jobnumber=jobnumber
+                function=function, jobnumber=jobnumber, iteration=i,
             )
 
             # Visualization

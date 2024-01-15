@@ -50,11 +50,17 @@ def benchmark_bo_function(
     optimization_trial = design.get('optimization_trial')
     optimization_hyperparameter_selection = design.get(
         'optimization_hyperparameter_selection')
-    optimization_regression_bma = design.get('optimization_regression_bma')
+    # optimization_regression_bma = design.get('optimization_regression_bma')
     optimization_acquisition_beta = design.get('optimization_acquisition_beta')
     optimization_iterations = design.get('optimization_iterations')
     optimization_budget = design.get('optimization_budget')
-    optimization_input_adaptive = design.get('optimization_input_adaptive')
+    optimization_input_distance_threshold = design.get(
+        'optimization_input_distance_threshold')
+    optimization_input_distance_threshold_end = design.get(
+        'optimization_input_distance_threshold_end')
+    optimization_acq_restarts = design.get(
+        'optimization_acq_restarts'
+    )
 
     # meta
     optimization_maximize = False
@@ -81,11 +87,6 @@ def benchmark_bo_function(
     regression_covar_base_class = getattr(
         gpytorch.kernels, regression_covar_base_name
     )
-
-    # Optimization-related
-    # derivative
-    if "UpperConfidenceBound" in optimization_acquisition_type:
-        optimization_acquisition_beta *= -1
 
     #######################
     # Parameters: level 3 #
@@ -142,12 +143,20 @@ def benchmark_bo_function(
                 ard_num_dims=regression_kernel_ard_num_dims)
         )
 
+    if optimization_acquisition_type == 'LogExpectedImprovement':
+        acquisition_log = True
+        optimization_acquisition_type = 'ExpectedImprovement'
+    else:
+        acquisition_log = False
+
     # Optimization-related
     # derivative
     optimization_acquisition_parameters = mfb.optimization.Acquisition_Parameters(
         best_f=-np.inf if optimization_maximize else np.inf,
         maximize=optimization_maximize,
         beta=optimization_acquisition_beta,
+        acq_restarts=optimization_acq_restarts,
+        log=acquisition_log,
     )
 
     if optimization_acquisition_type == 'MeanStdAcqCombination':
@@ -162,6 +171,7 @@ def benchmark_bo_function(
 
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
+            # botorch.acquisition.analytic, optimization_acquisition_type
         )
         optimization_parameters_class = mfb.optimization.BayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.BayesianOptimizationTorch
@@ -321,9 +331,10 @@ def benchmark_bo_function(
         regressor_hyperparameters=regression_parameters,
         acquisition_hyperparameters=optimization_acquisition_parameters,
         hyperparameter_selection=optimization_hyperparameter_selection,
-        bma=optimization_regression_bma,
+        # bma=optimization_regression_bma,
         visualize_iteration=visualize_iteration,
-        input_adaptive=optimization_input_adaptive,
+        input_distance_threshold=optimization_input_distance_threshold,
+        input_distance_threshold_end=optimization_input_distance_threshold_end,
         save_r2=save_r2,
     )
 
@@ -351,6 +362,7 @@ def benchmark_bo_function(
         jobnumber=design.job_number,
     )
 
+    # print(optimization_result['x_rec'])
     # design.set('x_rec', optimization_result['x_rec'])
     design.set('y_rec', optimization_result['y_rec'])
 
@@ -358,6 +370,10 @@ def benchmark_bo_function(
 
 
 if __name__ == "__main__":
+    # warnings.filterwarnings(
+    #     "ignore", message=".*jitter")
+    # warnings.filterwarnings(
+    #     "ignore", message=".*variance")
 
     design = f3dasm.Design(
         dict_input={
@@ -365,21 +381,27 @@ if __name__ == "__main__":
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.9,
-            'data_initial_doe_size_hf': 32,
+            'data_initial_doe_size_hf': 8,
             'data_initial_doe_size_lf': 1,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': True,
-            'optimization_trial': 1,
+            'optimization_trial': 0,
             'optimization_lf_cost': .0,
-            'optimization_acquisition_type': 'ExpectedImprovement',
-            'optimization_acquisition_beta': 0,
+            # 'optimization_acquisition_type': 'UpperConfidenceBound',
+            # 'optimization_acquisition_type': 'ExpectedImprovement',
+            # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
+            'optimization_acquisition_type': 'LogExpectedImprovement',
+            'optimization_acquisition_beta': 0.0,
+            # 'optimization_acquisition_beta': -1.0,
             # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
-            'optimization_hyperparameter_selection': 'multinomial',
+            'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
-            'optimization_budget': 5,
-            'optimization_input_adaptive': True,
+            'optimization_budget': 10,
+            'optimization_input_distance_threshold': .25,
+            'optimization_input_distance_threshold_end': 1.5,
+            'optimization_acq_restarts': 1,
         },
         dict_output={
             'y_rec': np.nan,
@@ -389,7 +411,7 @@ if __name__ == "__main__":
 
     design = benchmark_bo_function(
         design,
-        data_initial_regional=True,
+        data_initial_regional=False,
         visualize_iteration=False,
     )
     logging.info(design.output_data)

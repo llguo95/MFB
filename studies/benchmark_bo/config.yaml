@@ -3,41 +3,41 @@ defaults:
 
 function_name_categories: [
   # "Ackley",
-  "AlpineN1",
-  # "AlpineN2",
-  "Brown", # Convex
-  "DixonPrice", # Convex
-  "Exponential", # Convex
-  "Griewank",
-  "HappyCat",
+  # "AlpineN1",
+  "AlpineN2",
+  # "Brown", # Convex
+  # "DixonPrice", # Convex
+  # "Exponential", # Convex
+  # "Griewank",
+  # "HappyCat",
   # "Levy",
-  "Michalewicz",
-  "Periodic",
-  "PermDBeta",
-  "Qing",
-  "Rastrigin",
-  "Ridge",
-  "RotatedHyperEllipsoid", # Convex
-  "Salomon",
+  # "Michalewicz",
+  # "Periodic",
+  # "PermDBeta",
+  # "Qing",
+  # "Rastrigin",
+  # "Ridge",
+  # "RotatedHyperEllipsoid", # Convex
+  # "Salomon",
   # "Schwefel",
-  "Schwefel2_21", # Convex
-  "Schwefel2_22", # Convex
-  "Schwefel2_23", # Convex
-  "Shubert",
-  "ShubertN3",
-  "ShubertN4",
+  # "Schwefel2_21", # Convex
+  # "Schwefel2_22", # Convex
+  # "Schwefel2_23", # Convex
+  # "Shubert",
+  # "ShubertN3",
+  # "ShubertN4",
   "Sphere", # Convex
-  "StyblinskiTang",
-  "Thevenot",
-  "XinSheYangN2",
-  "XinSheYangN3",
-  "XinSheYangN4",
+  # "StyblinskiTang",
+  # "Thevenot",
+  # "XinSheYangN2",
+  # "XinSheYangN3",
+  # "XinSheYangN4",
 ]
 
 dimensionality_categories: [
   # "1",
   # "2",
-  "3",
+  # "3",
   "5",
 ]
 
@@ -47,11 +47,11 @@ trial_categories: [
   "2", 
   "3", 
   "4",
-  # "5",
-  # "6",
-  # "7",
-  # "8",
-  # "9",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
 ]
 
 aug_type_categories: [
@@ -72,7 +72,7 @@ lf_cost_categories: [
 ]
 
 data_initial_doe_size_hf_categories: [
-  "8",
+  # "8",
   "128",
   # "256",
 ]
@@ -102,15 +102,16 @@ regression_noise_fix_categories : [
 
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
-  "ExpectedImprovement",
-  "UpperConfidenceBound",
-  "adaptive",
+  # "ExpectedImprovement",
+  "LogExpectedImprovement"
+  # "UpperConfidenceBound",
+  # "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  "multinomial",
-  "random",
+  # "multinomial",
+  # "random",
   # "scheduling",
 ]
 
@@ -137,6 +138,22 @@ optimization_input_adaptive_categories: [
   # "True",
   "False",
 ]
+
+optimization_input_distance_threshold_categories: [
+  "None",
+  # "0.25",
+]
+
+optimization_input_distance_threshold_end_categories: [
+  "None",
+  # "1.5",
+]
+
+optimization_acq_restarts_categories: [
+  "1",
+  "10",
+]
+
 
 design:
   input_space:   
@@ -193,9 +210,9 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_hyperparameter_selection_categories}
 
-    optimization_regression_bma:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_regression_bma_categories}
+    # optimization_regression_bma:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_regression_bma_categories}
 
     optimization_acquisition_beta:
       _target_: f3dasm.CategoricalParameter
@@ -212,6 +229,18 @@ design:
     optimization_input_adaptive:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_input_adaptive_categories}
+
+    optimization_input_distance_threshold:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_input_distance_threshold_categories}
+
+    optimization_input_distance_threshold_end:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_input_distance_threshold_end_categories}
+
+    optimization_acq_restarts:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_acq_restarts_categories}
 
   output_space:
     y_rec:
