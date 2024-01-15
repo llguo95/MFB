@@ -434,7 +434,7 @@ def plot_mf_acq(
 
 def plot_iteration(
         function=None, train_data=None, surrogate=None, surrogate_lf=None,
-        acquisition=None, scaler=None, iteration=0, scale_training_data=False):
+        acquisition=None, scaler=None, iteration=0, scale_training_data=False, regression_type='Sogpr',):
 
     if isinstance(train_data, list):
         dim = train_data[1].get_input_data().shape[-1]
@@ -461,14 +461,15 @@ def plot_iteration(
 
         if surrogate is not None:
             with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                if isinstance(train_data, list):
+                if isinstance(train_data, list) and regression_type == 'MultitaskGPR':
                     observed_pred_lf = surrogate_lf.predict(plot_grid.clone())
                     observed_pred_hf = surrogate.predict(
                         [torch.empty(0, dim), plot_grid.clone()]
                     )
                     observed_pred = [observed_pred_lf, observed_pred_hf]
                 else:
-                    observed_pred = surrogate.predict(plot_grid)
+                    observed_pred = surrogate.predict(
+                        plot_grid, scalers=scaler)
 
             if isinstance(train_data, list):
                 color = ['green', 'blue']
@@ -490,8 +491,15 @@ def plot_iteration(
                                     ucb, alpha=.25 * alpha[fid], color=color[fid])
 
                     train_fid_x = train_data[fid].get_input_data().values
-                    train_x = train_fid_x[:, 1:]
+
+                    if regression_type == 'MultitaskGPR':
+                        train_x = train_fid_x[:, 1:]
+                    else:
+                        train_x = train_fid_x
                     train_y = train_data[fid].get_output_data().values
+
+                    if scale_training_data:
+                        train_y = scaler[fid].inverse_transform(train_y.copy())
 
                     ax.scatter(train_x[:-1], train_y[:-1],
                                marker='*', color=color[fid], alpha=alpha[fid])
@@ -636,7 +644,7 @@ def plot_iteration(
                 1, 1, num='Iteration %d' % (iteration + 1))
         else:
             fig, axs = plt.subplots(
-                2, 1, num='Iteration %d' % (iteration + 1), sharex=True)
+                2, 1, num='Iteration %d' % (iteration + 1), sharex=True, sharey=True, figsize=(4, 7))
 
             ax = axs[0]
 
@@ -692,11 +700,43 @@ def plot_iteration(
 
                 std = (ucb - lcb) / 4
 
-                ax.contourf(*plot_grid, mean_unscaled.reshape(
+                c = ax.contourf(*plot_grid, mean_unscaled.reshape(
                     plot_grid[0].shape), levels=100)
-                ax.contour(*plot_grid, std.reshape(
-                    plot_grid[0].shape), levels=25, cmap='binary', linewidths=.5)
-                # ax.fill_between(plot_grid.flatten(), lcb, ucb, alpha=.5)
+                c_std = ax.contour(*plot_grid, std.reshape(
+                    plot_grid[0].shape), levels=10, cmap='binary', linewidths=.5)
+                ax.clabel(c_std, inline=True, fontsize=5)
+                fig.colorbar(c, ax=ax)
+
+                train_x = train_data.get_input_data().values
+                ax.scatter(train_x[:, 0], train_x[:, 1],
+                           marker='*', color='orange')
+                if iteration > 0:
+                    ax.scatter(train_x[-1, 0], train_x[-1, 1],
+                               marker='*', color='red')
+
+                ax.set_aspect(aspect='equal')
+
+                ax = axs[1]
+
+                acq_array = torch.exp(
+                    torch.atleast_2d(acquisition(X=plot_array)))
+
+                Z = acq_array.reshape(
+                    plot_grid[0].shape).detach().numpy() + 1e-9
+                # Z = 1e-5 - Z
+                # norm = colors.LogNorm(vmin=Z.min(), vmax=Z.max())
+                # c = ax.pcolor(
+                c = ax.contourf(
+                    *plot_grid,
+                    Z,
+                    # norm=norm,
+                    levels=100,
+                    # shading='nearest',
+                )
+
+                fig.colorbar(c, ax=ax)
+
+                ax.set_aspect(aspect='equal')
 
                 # train_x = train_data.get_input_data().values
                 # train_y = train_data.get_output_data().values
@@ -710,9 +750,41 @@ def plot_iteration(
             #     ax.plot(plot_grid, function(plot_grid), 'k--')
 
     plt.tight_layout()
-    plt.savefig('/home/leoguo/GitHub/MFB/studies/multi-fidelity/img/1D_%s_%d.svg' %
-                (function.name, iteration + 1))
+    # plt.savefig('/home/leoguo/GitHub/MFB/studies/multi-fidelity/img/1D_%s_%d.svg' %
+    #             (function.name, iteration + 1))
 
     # plt.savefig(
     #     '/home/leoguo/ownCloud - Leo Guo@surfdrive.surf.nl/Images/bo/1D_%s_%d.svg' %
     #     (function.name, iteration))
+
+
+def plot_ada_input(x, y, threshold, dist_median, new_x_candidates):
+    fig, ax = plt.subplots(1, 1, figsize=(6, 5))
+
+    for i in range(len(y)):
+        circ_i = plt.Circle((x[i], y[i]), dist_median /
+                            10 ** threshold, color='black', alpha=.15,)
+
+        ax.add_patch(circ_i)
+
+    ax.plot(x, y, 'r.')
+
+    for new_x_index, new_x_candidate in enumerate(new_x_candidates):
+        if new_x_index == 0:
+            color = 'blue'
+            label = 'EI'
+        elif new_x_index == 1:
+            color = 'green'
+            label = 'UCB'
+        elif new_x_index == 2:
+            color = 'purple'
+            label = 'PI'
+        ax.plot(new_x_candidate[:, 0],
+                new_x_candidate[:, 1], '*', color=color, label=label)
+
+    ax.legend()
+
+    ax.set_xlim([0., 1.])
+    ax.set_ylim([0., 1.])
+    ax.set_aspect('equal', adjustable='box')
+    fig.tight_layout()
