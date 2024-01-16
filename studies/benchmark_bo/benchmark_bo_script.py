@@ -408,11 +408,12 @@ if __name__ == "__main__":
             # 'optimization_acquisition_beta': -1.0,
             # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
             'optimization_hyperparameter_selection': 'multinomial',
+            # 'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
             'optimization_budget': 5,
-            'optimization_input_distance_threshold': .25,
-            'optimization_input_distance_threshold_end': 1.5,
+            'optimization_input_distance_threshold': 'no_threshold',
+            'optimization_input_distance_threshold_end': 'fixed_threshold',
             'optimization_acq_restarts': 1,
         },
         dict_output={

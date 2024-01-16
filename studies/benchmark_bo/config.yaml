@@ -143,12 +143,12 @@ optimization_input_adaptive_categories: [
 ]
 
 optimization_input_distance_threshold_categories: [
-  "None",
+  "no_threshold",
   # "0.25",
 ]
 
 optimization_input_distance_threshold_end_categories: [
-  "None",
+  "fixed_threshold",
   # "1.5",
 ]
 

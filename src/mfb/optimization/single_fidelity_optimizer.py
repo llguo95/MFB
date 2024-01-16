@@ -258,7 +258,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 **self.parameter.acquisition_hyperparameters.__dict__
             )
 
-        if self.parameter.input_distance_threshold is None or self.parameter.hyperparameter_selection == 'fixed':
+        if self.parameter.input_distance_threshold == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 surrogate_list=surrogate_list,
                 model=model,
@@ -315,9 +315,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 exploitation_scores.append(exploitation_score)
 
-            if self.parameter.input_distance_threshold is None:
-                threshold = 0.25
-            elif self.parameter.input_distance_threshold_end is None:
+            if self.parameter.input_distance_threshold_end == 'fixed_threshold':
                 threshold = self.parameter.input_distance_threshold
             else:
                 threshold = iteration / self.parameter.iterations * \
