@@ -146,6 +146,7 @@ def spinodal_opt(
     optimization_acquisition_parameters = mfb.optimization.Acquisition_Parameters(
         best_f=-np.inf if optimization_maximize else np.inf,
         maximize=optimization_maximize,
+        log=True,
     )
 
     if regression_type == "Sogpr":
@@ -308,7 +309,7 @@ class SpinodalFunction(f3dasm.Function):
         input_x[input_x == 0.] = 0. + 1e-2
 
         Objective = 0.
-        while bool(Objective == 0.):
+        while bool(Objective == 0.) or bool(Objective == 'ERROR'):
             input_x_fid = np.insert(input_x, 1, self.res)
 
             output, _ = spinodal_objective(
@@ -328,7 +329,7 @@ class SpinodalFunction(f3dasm.Function):
             if socket.gethostname() == 'hp':
                 break
 
-            if bool(Objective == 0.):
+            if bool(Objective == 0.) or bool(Objective == 'ERROR'):
                 logging.info('Null objective. Retrying with a random design.')
                 input_x_scaled = np.random.rand(*input_x.shape)
                 input_x = self.scale_bounds[:, 0] + input_x_scaled * \
