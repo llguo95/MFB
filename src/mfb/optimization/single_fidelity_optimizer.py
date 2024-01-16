@@ -60,8 +60,8 @@ class BayesianOptimizationTorch_Parameters(
     hyperparameter_selection: str = "fixed"
     bma: bool = False
     save_r2: bool = False
-    input_distance_threshold: float = None
-    input_distance_threshold_end: float = None
+    input_distance_threshold = 'no_threshold'
+    input_distance_threshold_end = 'fixed_threshold'
     iterations: int = None
 
 
