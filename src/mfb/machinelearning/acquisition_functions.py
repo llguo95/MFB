@@ -265,6 +265,7 @@ class ProbabilityOfImprovement():
         best_f: Union[float, torch.Tensor],
         beta: None = 0,
         maximize: bool = True,
+        log=False,
         **kwargs
     ):
         r"""Single-outcome Probability of Improvement.
@@ -281,6 +282,7 @@ class ProbabilityOfImprovement():
         self.model = model
         self.best_f = best_f
         self.beta = beta
+        self.log = log
 
     def __call__(self, X: torch.Tensor) -> torch.Tensor:
         r"""Evaluate the Probability of Improvement on the candidate set X.
@@ -305,7 +307,12 @@ class ProbabilityOfImprovement():
         sigma = observed_pred.variance.abs().sqrt()
         u = _scaled_improvement(mean - self.beta, sigma,
                                 self.best_f, self.maximize)
-        return Phi(u)
+
+        if self.log:
+            res = botorch.acquisition.analytic.log_Phi(u)
+        else:
+            res = Phi(u)
+        return res
 
 
 class MeanStdCombination(Acquisition):

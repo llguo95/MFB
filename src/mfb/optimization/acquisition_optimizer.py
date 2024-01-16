@@ -103,7 +103,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, acq_restarts=1):
                 # For each step, record the incumbent if any
                 loss_max = loss.clone()
                 x0_max = x0.clone()
-                print(x0_max.tolist(), loss_max.item())
+                # print(x0_max.tolist(), loss_max.item())
 
         if loss_max > acq_val:
             # For each trial, record the incumbent if any

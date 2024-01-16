@@ -1,4 +1,5 @@
 import logging
+import time
 import gpytorch
 from matplotlib import pyplot as plt
 from sklearn.preprocessing import StandardScaler
@@ -146,6 +147,9 @@ def benchmark_bo_function(
     if optimization_acquisition_type == 'LogExpectedImprovement':
         acquisition_log = True
         optimization_acquisition_type = 'ExpectedImprovement'
+    elif optimization_acquisition_type == 'LogProbabilityOfImprovement':
+        acquisition_log = True
+        optimization_acquisition_type = 'ProbabilityOfImprovement'
     else:
         acquisition_log = False
 
@@ -276,52 +280,52 @@ def benchmark_bo_function(
     # Regression-related
     # derivative
 
-    if regression_type == "Sogpr":
+    # if regression_type == "Sogpr":
 
-        scaler = StandardScaler()
-        pre_opt_data_scaled = f3dasm.ExperimentData(
-            design=data_parameter_domain)
-        pre_opt_data_scaled.add_numpy_arrays(
-            input=optimization_initial_doe.get_input_data()
-        )
+    #     scaler = StandardScaler()
+    #     pre_opt_data_scaled = f3dasm.ExperimentData(
+    #         design=data_parameter_domain)
+    #     pre_opt_data_scaled.add_numpy_arrays(
+    #         input=optimization_initial_doe.get_input_data()
+    #     )
 
-        train_y = torch.tensor(
-            optimization_initial_doe.get_output_data().values.flatten()
-        )
-        scaler.fit(train_y.numpy()[:, None])
-        train_y_scaled = torch.tensor(
-            scaler.transform(train_y.numpy()[:, None]).flatten())
+    #     train_y = torch.tensor(
+    #         optimization_initial_doe.get_output_data().values.flatten()
+    #     )
+    #     scaler.fit(train_y.numpy()[:, None])
+    #     train_y_scaled = torch.tensor(
+    #         scaler.transform(train_y.numpy()[:, None]).flatten())
 
-        pre_opt_data_scaled.add_output(output=train_y_scaled)
+    #     pre_opt_data_scaled.add_output(output=train_y_scaled)
 
-        regressor = regressor_class(
-            train_data=pre_opt_data_scaled,
-            design=data_parameter_domain,
-            parameter=regression_parameters,
-        )
+    #     regressor = regressor_class(
+    #         train_data=pre_opt_data_scaled,
+    #         design=data_parameter_domain,
+    #         parameter=regression_parameters,
+    #     )
 
-        surrogate = regressor.train()
+    #     surrogate = regressor.train()
 
-        test_sampler = f3dasm.sampling.SobolSequence(
-            design=data_parameter_domain, seed=0)
+    #     test_sampler = f3dasm.sampling.SobolSequence(
+    #         design=data_parameter_domain, seed=0)
 
-        test_x = torch.tensor(test_sampler.get_samples(
-            numsamples=500).get_input_data().values).to(torch.float32)
+    #     test_x = torch.tensor(test_sampler.get_samples(
+    #         numsamples=500).get_input_data().values).to(torch.float32)
 
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            observed_pred = surrogate.predict(test_x=test_x)
+    #     with torch.no_grad(), gpytorch.settings.fast_pred_var():
+    #         observed_pred = surrogate.predict(test_x=test_x)
 
-        exact_y = data_fun(test_x)
+    #     exact_y = data_fun(test_x)
 
-        df = mfb.utils.gp_metrics(
-            scaler=scaler,
-            exact_y=exact_y.flatten(),
-            observed_pred=observed_pred,
-        )
+        # df = mfb.utils.gp_metrics(
+        #     scaler=scaler,
+        #     exact_y=exact_y.flatten(),
+        #     observed_pred=observed_pred,
+        # )
 
-        design.set('pre_opt_r2', df['2']['R^2_p'])
-    else:
-        design.set('pre_opt_r2', np.nan)
+    #     design.set('pre_opt_r2', df['2']['R^2_p'])
+    # else:
+    #     design.set('pre_opt_r2', np.nan)
 
     # Optimization-related
     # derivative
@@ -353,6 +357,8 @@ def benchmark_bo_function(
     # Optimization result #
     #######################
 
+    start = time.time()
+
     optimization_result = mfb.run_optimization_with_doe(
         optimizer=optimizer,
         function=optimization_function,
@@ -361,6 +367,10 @@ def benchmark_bo_function(
         budget=optimization_budget,
         jobnumber=design.job_number,
     )
+
+    end = time.time()
+
+    design.set('opt_time', end - start)
 
     # print(optimization_result['x_rec'])
     # design.set('x_rec', optimization_result['x_rec'])
@@ -377,7 +387,7 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 5,
+            'data_dimensionality': 2,
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.9,
@@ -391,14 +401,16 @@ if __name__ == "__main__":
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
-            'optimization_acquisition_type': 'LogExpectedImprovement',
+            # 'optimization_acquisition_type': 'LogExpectedImprovement',
+            # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
+            'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': -1.0,
             # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
-            'optimization_hyperparameter_selection': 'fixed',
+            'optimization_hyperparameter_selection': 'multinomial',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
-            'optimization_budget': 10,
+            'optimization_budget': 5,
             'optimization_input_distance_threshold': .25,
             'optimization_input_distance_threshold_end': 1.5,
             'optimization_acq_restarts': 1,
@@ -411,7 +423,7 @@ if __name__ == "__main__":
 
     design = benchmark_bo_function(
         design,
-        data_initial_regional=False,
+        data_initial_regional=True,
         visualize_iteration=False,
     )
     logging.info(design.output_data)

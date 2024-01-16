@@ -434,6 +434,20 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 function=function, jobnumber=jobnumber, iteration=i,
             )
 
+            # # Error tolerance threshold
+            # _, y_min = function.base_fun.get_global_minimum(
+            #     d=self.dimensionality)
+
+            # best_abs_diff = self.data.get_output_data().min().values - y_min
+            # worst_abs_diff = self.data.get_output_data().max().values - y_min
+
+            # print(float(best_abs_diff / worst_abs_diff))
+
+            # if float(best_abs_diff / worst_abs_diff) < 0.05:
+            #     logging.info("job %d iteration %d / %d: threshold reached." %
+            #                  (jobnumber, i + 1, iterations))
+            #     break
+
             # Visualization
             if self.parameter.visualize_iteration:
                 if hasattr(function, 'base_fun'):
@@ -529,6 +543,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         ]
 
         if self.parameter.hyperparameter_selection == "multinomial":
+            self.parameter.acquisition_hyperparameters.log = True
+
             self.parameter.acq_probs = self.parameter.acq_weights / \
                 np.sum(self.parameter.acq_weights)
             self.parameter.acq_index = np.random.multinomial(
@@ -542,6 +558,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             kernel_choice = kernels[self.parameter.kernel_index]
 
         if self.parameter.hyperparameter_selection == "random":
+            self.parameter.acquisition_hyperparameters.log = True
             acq_choice = np.random.choice(acqs)
             kernel_choice = np.random.choice(kernels)
 

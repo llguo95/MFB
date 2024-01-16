@@ -37,7 +37,8 @@ function_name_categories: [
 dimensionality_categories: [
   # "1",
   # "2",
-  # "3",
+  "3",
+  "4",
   "5",
 ]
 
@@ -47,11 +48,11 @@ trial_categories: [
   "2", 
   "3", 
   "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
+  # "5",
+  # "6",
+  # "7",
+  # "8",
+  # "9",
 ]
 
 aug_type_categories: [
@@ -102,15 +103,16 @@ regression_noise_fix_categories : [
 
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
+  # "LogProbabilityOfImprovement",
   # "ExpectedImprovement",
-  "LogExpectedImprovement"
+  "LogExpectedImprovement",
   # "UpperConfidenceBound",
-  # "adaptive",
+  "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  # "multinomial",
+  "multinomial",
   # "random",
   # "scheduling",
 ]
@@ -131,7 +133,8 @@ optimization_iterations_categories: [
 ]
 
 optimization_budget_categories: [
-  "150",
+  # "150",
+  "350",
 ]
 
 optimization_input_adaptive_categories: [
@@ -150,8 +153,9 @@ optimization_input_distance_threshold_end_categories: [
 ]
 
 optimization_acq_restarts_categories: [
-  "1",
-  "10",
+  # "1",
+  "5",
+  # "10",
 ]
 
 
