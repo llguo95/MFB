@@ -133,7 +133,7 @@ def run_optimization_with_doe(
 
         res = optimizer.extract_data()
 
-    res['history'].to_csv('history_%d.csv' % jobnumber)
+    # res['history'].to_csv('history_%d.csv' % jobnumber)
 
     # Reset the parameters
     optimizer.__post_init__()

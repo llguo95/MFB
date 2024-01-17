@@ -56,7 +56,6 @@ class BayesianOptimizationTorch_Parameters(
     n_init: int = 10
     visualize_iteration: bool = False
     save_progress: bool = True
-    history_file_name: str = 'history_sf'
     hyperparameter_selection: str = "fixed"
     bma: bool = False
     save_r2: bool = False
@@ -90,7 +89,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             self.data.data.data['output'].values
         )
 
-    def save_progress(self, new_x, new_obj, function):
+    def save_progress(self, new_x, new_obj, function, jobnumber):
         """Method to update and save Bayesian optimization progress.
 
         Args:
@@ -101,31 +100,35 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         """
         # Unscale input
         lower, upper = function.scale_bounds.T
-        history_input_unscaled = self.data.get_input_data().values * \
-            (upper - lower) + lower
         new_x_unscaled = new_x * (upper - lower) + lower
 
-        # Append the new values to existing DoE
-        updated_history = np.vstack(
-            (
-                np.hstack((history_input_unscaled,
-                          self.data.get_output_data())),
-                np.hstack((new_x_unscaled, new_obj))
+        if not os.path.exists('optimization_histories'):
+            os.mkdir('optimization_histories')
+        if not os.path.exists('optimization_histories/optimization_history_%d.csv' % jobnumber):
+            # Record entire (initial) history
+            history_input_unscaled = self.data.get_input_data().values * \
+                (upper - lower) + lower
+
+            # Append the new values to existing DoE
+            updated_history = np.vstack(
+                (
+                    np.hstack((history_input_unscaled,
+                               self.data.get_output_data())),
+                    np.hstack((new_x_unscaled, new_obj))
+                )
             )
-        )
 
-        # Create and save dataframe
-        df_history = pd.DataFrame(
-            columns=self.data.data.data.columns, data=updated_history
-        )
-
-        # try:
-        #     history_file_name = self.parameter.history_file_name + \
-        #         '_%d' % function.jobnumber
-        # except:
-        history_file_name = self.parameter.history_file_name
-
-        df_history.to_csv(history_file_name + '.csv')
+            df = pd.DataFrame(
+                columns=self.data.data.data.columns, data=updated_history
+            )
+        else:
+            df = pd.read_csv(
+                'optimization_histories/optimization_history_%d.csv' % jobnumber, header=[0, 1], index_col=0)
+            df.loc[len(df.index)] = np.hstack(
+                (new_x_unscaled, new_obj)
+            ).flatten()
+        df.to_csv(
+            'optimization_histories/optimization_history_%d.csv' % jobnumber)
 
     def save_hyperparameter_progress(self, acquisition_name, jobnumber):
         if not os.path.exists('acquisition_histories'):
@@ -403,7 +406,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         if self.parameter.save_progress:
             self.save_progress(
                 new_x=new_x,
-                new_obj=new_obj, function=function
+                new_obj=new_obj,
+                function=function,
+                jobnumber=jobnumber,
             )
 
         return new_x, new_obj, surrogate, acquisition, self.scaler
