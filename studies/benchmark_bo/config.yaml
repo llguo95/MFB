@@ -37,8 +37,8 @@ function_name_categories: [
 dimensionality_categories: [
   # "1",
   # "2",
-  "3",
-  "4",
+  # "3",
+  # "4",
   "5",
 ]
 
@@ -48,11 +48,11 @@ trial_categories: [
   "2", 
   "3", 
   "4",
-  # "5",
-  # "6",
-  # "7",
-  # "8",
-  # "9",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
 ]
 
 aug_type_categories: [
@@ -107,12 +107,12 @@ optimization_acquisition_type_categories: [
   # "ExpectedImprovement",
   "LogExpectedImprovement",
   # "UpperConfidenceBound",
-  "adaptive",
+  # "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  "multinomial",
+  # "multinomial",
   # "random",
   # "scheduling",
 ]
@@ -134,7 +134,8 @@ optimization_iterations_categories: [
 
 optimization_budget_categories: [
   # "150",
-  "350",
+  "200",
+  # "350",
 ]
 
 optimization_input_adaptive_categories: [
@@ -152,10 +153,15 @@ optimization_input_distance_threshold_end_categories: [
   # "1.5",
 ]
 
+optimization_acq_optimizer_type_categories: [
+  "Adam",
+  "LBFGS"
+]
+
 optimization_acq_restarts_categories: [
   # "1",
-  "5",
-  # "10",
+  # "5",
+  "10",
 ]
 
 
@@ -241,6 +247,10 @@ design:
     optimization_input_distance_threshold_end:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_input_distance_threshold_end_categories}
+
+    optimization_acq_optimizer_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_acq_optimizer_type_categories}
 
     optimization_acq_restarts:
       _target_: f3dasm.CategoricalParameter

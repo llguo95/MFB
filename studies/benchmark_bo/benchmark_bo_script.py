@@ -59,6 +59,9 @@ def benchmark_bo_function(
         'optimization_input_distance_threshold')
     optimization_input_distance_threshold_end = design.get(
         'optimization_input_distance_threshold_end')
+    optimization_acq_optimizer_type = design.get(
+        'optimization_acq_optimizer_type'
+    )
     optimization_acq_restarts = design.get(
         'optimization_acq_restarts'
     )
@@ -159,6 +162,7 @@ def benchmark_bo_function(
         best_f=-np.inf if optimization_maximize else np.inf,
         maximize=optimization_maximize,
         beta=optimization_acquisition_beta,
+        optimizer_type=optimization_acq_optimizer_type,
         acq_restarts=optimization_acq_restarts,
         log=acquisition_log,
     )
@@ -372,7 +376,8 @@ def benchmark_bo_function(
 
     design.set('opt_time', end - start)
 
-    # print(optimization_result['x_rec'])
+    logging.info('job %d: optimal design = %s, optimal objective = %s' %
+                 (design.job_number, optimization_result['x_rec'], optimization_result['y_rec']))
     # design.set('x_rec', optimization_result['x_rec'])
     design.set('y_rec', optimization_result['y_rec'])
 
@@ -401,20 +406,21 @@ if __name__ == "__main__":
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
-            # 'optimization_acquisition_type': 'LogExpectedImprovement',
+            'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': -1.0,
             # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
-            'optimization_hyperparameter_selection': 'multinomial',
-            # 'optimization_hyperparameter_selection': 'fixed',
+            # 'optimization_hyperparameter_selection': 'multinomial',
+            'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
             'optimization_iterations': 1,
             'optimization_budget': 5,
             'optimization_input_distance_threshold': 'no_threshold',
             'optimization_input_distance_threshold_end': 'fixed_threshold',
-            'optimization_acq_restarts': 1,
+            'optimization_acq_optimizer_type': 'LBFGS',
+            'optimization_acq_restarts': 8,
         },
         dict_output={
             'y_rec': np.nan,
@@ -424,8 +430,8 @@ if __name__ == "__main__":
 
     design = benchmark_bo_function(
         design,
-        data_initial_regional=True,
-        visualize_iteration=False,
+        data_initial_regional=False,
+        visualize_iteration=True,
     )
     logging.info(design.output_data)
 

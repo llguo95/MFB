@@ -60,8 +60,8 @@ class BayesianOptimizationTorch_Parameters(
     hyperparameter_selection: str = "fixed"
     bma: bool = False
     save_r2: bool = False
-    input_distance_threshold = 'no_threshold'
-    input_distance_threshold_end = 'fixed_threshold'
+    input_distance_threshold: float = 'no_threshold'
+    input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
 
 
@@ -267,7 +267,12 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Determine new points to be added to GP training data
             new_x, _ = optimize_acquisition(
-                acquisition, function, dimensionality=self.dimensionality, acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts)
+                acq_f=acquisition,
+                function=function,
+                dimensionality=self.dimensionality,
+                optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
+                acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
+            )
 
         else:
             input_values = self.data.get_input_data().values

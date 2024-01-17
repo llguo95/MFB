@@ -38,10 +38,11 @@ class Acquisition_Parameters():
     std_weight: float = .5
     acq_weight: float = .5
     log: bool = True
+    optimizer_type: str = 'LBFGS'
     acq_restarts: int = 1
 
 
-def optimize_acquisition(acq_f, function, dimensionality=None, acq_restarts=1):
+def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='LBFGS', acq_restarts=1):
     """Method to optimize an acquisition function over a given domain.
 
     Args:
@@ -74,9 +75,8 @@ def optimize_acquisition(acq_f, function, dimensionality=None, acq_restarts=1):
         x0.requires_grad_()
 
         # Define the optimizer
-        # optimizer = torch.optim.Adam(params=[x0], lr=.1)
-        # optimizer = torch.optim.SGD(params=[x0], lr=.1)
-        optimizer = torch.optim.LBFGS(params=[x0], lr=.05)
+        optimizer_class = getattr(torch.optim, optimizer_type)
+        optimizer = optimizer_class(params=[x0], lr=.01)
 
         # For each trial, initialize cap values
         x0_max = None
