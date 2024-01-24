@@ -344,11 +344,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     new_x_candidates=new_x_candidates
                 )
 
-            # if self.parameter.input_distance_threshold_end is not None:
-            #     self.parameter.input_distance_threshold = iteration / self.parameter.iterations * \
-            #         self.parameter.input_distance_threshold_end + \
-            #         (1 - iteration / self.parameter.iterations) * 0.25
-
             # Accept acquisition candidates based on exploitation scores and threshold
             accepted_indices = np.array(
                 exploitation_scores) < threshold
@@ -359,13 +354,15 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             if len(accepted_candidates) != 0:
                 # Select candidate randomly from accepted candidates
-                accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
-                    self.parameter.acq_probs[accepted_indices])
                 if self.parameter.hyperparameter_selection == 'multinomial':
+                    accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
+                        self.parameter.acq_probs[accepted_indices])
                     new_x_index = np.random.multinomial(
                         1, accepted_probs).argmax()
                 elif self.parameter.hyperparameter_selection == 'random':
-                    new_x_index = np.random.choice(range(len(accepted_probs)))
+                    new_x_index = np.random.choice(
+                        range(len(accepted_candidates))
+                    )
                 self.save_hyperparameter_progress(
                     acquisition_name=accepted_acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)
                 new_x = accepted_candidates[new_x_index]
@@ -383,7 +380,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                         1, self.parameter.acq_probs).argmax()
                 elif self.parameter.hyperparameter_selection == 'random':
                     new_x_index = np.random.choice(
-                        range(len(self.parameter.acq_probs))
+                        range(len(acquisition_classes))
                     )
                 self.save_hyperparameter_progress(
                     acquisition_name=acquisition_classes[new_x_index].__name__, jobnumber=jobnumber)

@@ -61,9 +61,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
         dimensionality = function.dimensionality
 
     # Number of optimization trials (restarts)
-    # n_trial = dimensionality
     n_trial = acq_restarts
-    # n_trial = acq_f.parameter
 
     # Initialize trial values
     x0s = torch.rand(n_trial, dimensionality)
