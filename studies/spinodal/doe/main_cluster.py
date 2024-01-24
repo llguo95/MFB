@@ -1,9 +1,10 @@
 import logging
+import os
+import shutil
 import f3dasm
 import hydra
 from spinodal_script import spinodal_function
 import time
-import pandas as pd
 
 
 @hydra.main(config_path=".", config_name="config")
@@ -16,12 +17,6 @@ def main(config):
         # Filling the design space
         sampler = f3dasm.sampling.Sampler.from_yaml(config)
         data = f3dasm.ExperimentData.from_sampling(sampler)
-
-        # # Time measuring experiment
-        # data = f3dasm.ExperimentData(design=data.design)
-        # df = pd.read_csv(
-        #     "/home/leoguo/GitHub/MFB/studies/spinodal/doe/custom_doe_time.csv", header=[0, 1], index_col=0)
-        # data.add(df)
 
         # # Save input data
         # input_data = data.get_input_data()
@@ -52,4 +47,6 @@ def main(config):
 
 
 if __name__ == "__main__":
+    if os.path.exists('/home/leoguo/GitHub/CELLCOMP/OptComp/0'):
+        shutil.rmtree('/home/leoguo/GitHub/CELLCOMP/OptComp/0')
     main()

@@ -45,8 +45,8 @@ design:
 
 sampler:
   _target_: mfb.sampling.SobolSequence_torch
-  seed: 1
-  number_of_samples: 2
+  seed: 0
+  number_of_samples: 1
 
 hpc:
   jobid: 0
