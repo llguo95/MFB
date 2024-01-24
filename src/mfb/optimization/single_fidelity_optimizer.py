@@ -144,17 +144,17 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         df.to_csv(
             'acquisition_histories/acquisition_history_%d.csv' % jobnumber)
 
-    def save_r2_progress(self, r2, jobnumber):
+    def save_r2_progress(self, r2, mse, jobnumber):
         if not os.path.exists('r2_histories'):
             os.mkdir('r2_histories')
         if not os.path.exists('r2_histories/r2_history_%d.csv' % jobnumber):
             df = pd.DataFrame(
-                columns=['r2'], data=[r2]
+                columns=['r2', 'mse'], data=[(r2, mse)]
             )
         else:
             df = pd.read_csv(
                 'r2_histories/r2_history_%d.csv' % jobnumber, index_col=0)
-            df.loc[len(df.index)] = [r2]
+            df.loc[len(df.index)] = np.hstack((r2, mse))
         df.to_csv(
             'r2_histories/r2_history_%d.csv' % jobnumber)
 
@@ -246,7 +246,11 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     observed_pred=observed_pred,
                 )
 
-                self.save_r2_progress(r2=df['2']['R^2_p'], jobnumber=jobnumber)
+                self.save_r2_progress(
+                    r2=df['2']['R^2_p'],
+                    mse=df['2']['mean p-error'],
+                    jobnumber=jobnumber
+                )
 
             model = surrogate.model
 
