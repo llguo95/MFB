@@ -24,7 +24,7 @@ def spinodal_function(design: f3dasm.Design, pbs_jobid):
         [Ro, res, Theta_1, Theta_2, Theta_3]
     )
 
-    (Mass, EA, Peak_Force), simulation_time = spinodal_objective(
+    (Mass, EA, Peak_Force, CE, combined), simulation_time = spinodal_objective(
         X=X,
         time_step=time_step,
         time_max=time_max,
@@ -35,6 +35,8 @@ def spinodal_function(design: f3dasm.Design, pbs_jobid):
     design.set('Mass', Mass)
     design.set('EA', EA)
     design.set('Peak_Force', Peak_Force)
+    design.set('CE', CE)
+    design.set('combined', combined)
     design.set('simulation_time', simulation_time)
 
     return design
