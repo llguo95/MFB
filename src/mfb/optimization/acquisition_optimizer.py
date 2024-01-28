@@ -7,6 +7,7 @@
 # Standard
 from dataclasses import dataclass
 import logging
+import time
 from typing import Any
 
 # Third-party
@@ -116,7 +117,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
 
 
 def optimize_multifidelity_acquisition(
-        multifidelity_acq_f, multifidelity_function, dimensionality
+        multifidelity_acq_f, multifidelity_function, dimensionality, optimizer_type
 ):
     """Method to optimize a multi-fidelity acquisition function per fidelity.
 
@@ -147,9 +148,10 @@ def optimize_multifidelity_acquisition(
 
         # Optimize the selected acquisition function
         new_x, acq_val = optimize_acquisition(
-            acq_f,
-            multifidelity_function.fidelity_functions[fid],
-            dimensionality
+            acq_f=acq_f,
+            function=multifidelity_function.fidelity_functions[fid],
+            dimensionality=dimensionality,
+            optimizer_type=optimizer_type,
         )
 
         # Collect candidate inputs and corresponding acquisition values

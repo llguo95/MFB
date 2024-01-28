@@ -563,8 +563,7 @@ class VFUpperConfidenceBound():
             model_lf: ExactGPModel = None,
             maximize: bool = True,
             cr: float = 10,
-            mean=None,
-            var=None,
+            vf_weights=None,
             **kwargs,
     ) -> None:
         r"""Variable-fidelity Upper Confidence Bound.
@@ -581,8 +580,7 @@ class VFUpperConfidenceBound():
         if not torch.is_tensor(beta):
             beta = torch.tensor(beta)
         self.cr = cr
-        self.mean = mean
-        self.var = var
+        self.vf_weights = vf_weights
         self.model = model
         self.model_lf = model_lf
 
@@ -608,12 +606,12 @@ class VFUpperConfidenceBound():
             observed_pred_high = self.model(
                 [torch.empty(0, X.shape[-1]), X[0]])
 
-        # Predictive distribution for low-fidelity model
-        if self.model_lf is None:
-            observed_pred_low = self.model(
-                [X[0], torch.empty(0, X.shape[-1])])
-        else:
-            observed_pred_low = self.model_lf(X[0])
+            # Predictive distribution for low-fidelity model
+            if self.model_lf is None:
+                observed_pred_low = self.model(
+                    [X[0], torch.empty(0, X.shape[-1])])
+            else:
+                observed_pred_low = self.model_lf(X[0])
 
         mean_high = observed_pred_high.mean
         variance_low = observed_pred_low.variance
@@ -628,7 +626,7 @@ class VFUpperConfidenceBound():
             CR = torch.tensor(1.)
 
         # Calculating weights
-        omega_1, omega_2 = self.weights()
+        omega_1, omega_2 = self.vf_weights
 
         if self.maximize:
             res = omega_1 * mean_high + omega_2 * sigma * CR
@@ -636,22 +634,6 @@ class VFUpperConfidenceBound():
             res = -omega_1 * mean_high + omega_2 * sigma * CR
 
         return res.flatten()
-
-    def weights(self):
-        """Helper method to calculate VF weights.
-        """
-        sample_mean_lf = torch.mean(self.mean[0])
-        sample_std_lf = torch.std(self.mean[0])
-        sample_mean_hf = torch.mean(self.mean[1])
-        sample_std_hf = torch.std(self.mean[1])
-
-        a1 = sample_mean_hf / sample_std_hf
-        a2 = sample_mean_lf / sample_std_lf
-
-        omega_1 = a1 / (a1 + a2)
-        omega_2 = a2 / (a1 + a2)
-
-        return omega_1, omega_2
 
 
 class VFExpectedImprovement():
@@ -669,6 +651,7 @@ class VFExpectedImprovement():
         mean=None,
         var=None,
         best_f: Union[float, torch.Tensor] = None,
+        log=False,
         **kwargs,
     ) -> None:
         self.maximize = maximize
@@ -680,6 +663,7 @@ class VFExpectedImprovement():
         self.model = model
         self.model_lf = model_lf
         self.best_f = best_f
+        self.log = log
 
     def __call__(self, X: torch.Tensor, fid: int) -> torch.Tensor:
         r"""Evaluate Expected Improvement on the candidate set X.
@@ -702,17 +686,17 @@ class VFExpectedImprovement():
         # Get into evaluation (predictive posterior) mode
         self.model.eval()
         self.model.likelihood.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+        with gpytorch.settings.fast_pred_var():
             # Predictive distribution for high-fidelity model
             observed_pred_high = self.model(
                 [torch.empty(0, X.shape[-1]), X])
 
-            # Predictive distribution for low-fidelity model
-            if self.model_lf is None:
-                observed_pred_low = self.model(
-                    [X, torch.empty(0, X.shape[-1])])
-            else:
-                observed_pred_low = self.model_lf(X.to(torch.float32))
+            # # Predictive distribution for low-fidelity model
+            # if self.model_lf is None:
+            #     observed_pred_low = self.model(
+            #         [X, torch.empty(0, X.shape[-1])])
+            # else:
+            #     observed_pred_low = self.model_lf(X.to(torch.float32))
 
         mean_high = observed_pred_high.mean
         # mean_low = observed_pred_low.mean
@@ -726,14 +710,18 @@ class VFExpectedImprovement():
             sigma = torch.sqrt(variance_low + variance_high)
             CR = 1.
 
-        u = (mean_high - self.best_f) / sigma
+        u = (mean_high - self.best_f[fid]) / sigma
         if not self.maximize:
             u = -u
-        normal = torch.distributions.Normal(
-            torch.zeros_like(u), torch.ones_like(u))
-        ucdf = normal.cdf(u)
-        updf = torch.exp(normal.log_prob(u))
-        ei = sigma * (updf + u * ucdf)
+
+        if self.log:
+            ei = botorch.acquisition.analytic._log_ei_helper(u) + sigma.log()
+        else:
+            normal = torch.distributions.Normal(
+                torch.zeros_like(u), torch.ones_like(u))
+            ucdf = normal.cdf(u)
+            updf = torch.exp(normal.log_prob(u))
+            ei = sigma * (updf + u * ucdf)
 
         res = ei * CR
 
@@ -751,6 +739,7 @@ class VFProbabilityOfImprovement():
         mean=None,
         var=None,
         best_f: Union[float, torch.Tensor] = None,
+        log=False,
         **kwargs,
     ) -> None:
         self.maximize = maximize
@@ -762,6 +751,7 @@ class VFProbabilityOfImprovement():
         self.model = model
         self.model_lf = model_lf
         self.best_f = best_f
+        self.log = log
 
     def __call__(self, X: torch.Tensor, fid: int) -> torch.Tensor:
         r"""Evaluate the Probability of Improvement on the candidate set X.
@@ -778,17 +768,17 @@ class VFProbabilityOfImprovement():
         # Get into evaluation (predictive posterior) mode
         self.model.eval()
         self.model.likelihood.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+        with gpytorch.settings.fast_pred_var():
             # Predictive distribution for high-fidelity model
             observed_pred_high = self.model(
-                [torch.empty(0, X.shape[-1]), X[0]])
+                [torch.empty(0, X.shape[-1]), X])
 
             # Predictive distribution for low-fidelity model
             if self.model_lf is None:
                 observed_pred_low = self.model(
-                    [X[0], torch.empty(0, X.shape[-1])])
+                    [X, torch.empty(0, X.shape[-1])])
             else:
-                observed_pred_low = self.model_lf(X[0])
+                observed_pred_low = self.model_lf(X)
 
         mean_high = observed_pred_high.mean
         mean_low = observed_pred_low.mean
@@ -797,9 +787,12 @@ class VFProbabilityOfImprovement():
 
         std_high = variance_high.abs().sqrt()
         u = _scaled_improvement(mean_high, std_high,
-                                self.best_f, self.maximize)
+                                self.best_f[fid], self.maximize)
 
-        raw_pi = Phi(u)
+        if self.log:
+            raw_pi = botorch.acquisition.analytic.log_Phi(u)
+        else:
+            raw_pi = Phi(u)
 
         if fid == 0:
             CR = torch.tensor(self.cr)
@@ -820,8 +813,10 @@ class VFProbabilityOfImprovement():
             CR = torch.tensor(1.)
             cross_fidelity_abs_correlation = torch.tensor(1.)
 
-        res = raw_pi * cross_fidelity_abs_correlation * CR
-        # res = raw_pi * CR
+        if self.log:
+            res = raw_pi + cross_fidelity_abs_correlation.log() + CR.log()
+        else:
+            res = raw_pi * cross_fidelity_abs_correlation * CR
 
         return res
 

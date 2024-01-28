@@ -1,4 +1,7 @@
 import logging
+import os
+import shutil
+import socket
 import time
 import gpytorch
 from matplotlib import pyplot as plt
@@ -153,13 +156,24 @@ def benchmark_bo_function(
     elif optimization_acquisition_type == 'LogProbabilityOfImprovement':
         acquisition_log = True
         optimization_acquisition_type = 'ProbabilityOfImprovement'
+    elif optimization_acquisition_type == 'VFLogProbabilityOfImprovement':
+        acquisition_log = True
+        optimization_acquisition_type = 'VFProbabilityOfImprovement'
+    elif optimization_acquisition_type == 'VFLogExpectedImprovement':
+        acquisition_log = True
+        optimization_acquisition_type = 'VFExpectedImprovement'
     else:
         acquisition_log = False
 
     # Optimization-related
     # derivative
+    if regression_type == 'Sogpr':
+        best_f = -np.inf if optimization_maximize else np.inf
+    else:
+        best_f = [-np.inf if optimization_maximize else np.inf] * 2
+
     optimization_acquisition_parameters = mfb.optimization.Acquisition_Parameters(
-        best_f=-np.inf if optimization_maximize else np.inf,
+        best_f=best_f,
         maximize=optimization_maximize,
         beta=optimization_acquisition_beta,
         optimizer_type=optimization_acq_optimizer_type,
@@ -179,12 +193,14 @@ def benchmark_bo_function(
 
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
-            # botorch.acquisition.analytic, optimization_acquisition_type
         )
         optimization_parameters_class = mfb.optimization.BayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.BayesianOptimizationTorch
     else:
-        optimization_acquisition_class = mfb.machinelearning.acquisition_functions.VFUpperConfidenceBound
+        # optimization_acquisition_class = mfb.machinelearning.acquisition_functions.VFUpperConfidenceBound
+        optimization_acquisition_class = getattr(
+            mfb.machinelearning.acquisition_functions, optimization_acquisition_type
+        )
         optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
 
@@ -390,37 +406,54 @@ if __name__ == "__main__":
     # warnings.filterwarnings(
     #     "ignore", message=".*variance")
 
+    if socket.gethostname() == 'hp':
+        if os.path.exists('optimization_histories'):
+            shutil.rmtree('optimization_histories')
+
+        if os.path.exists('acquisition_histories'):
+            shutil.rmtree('acquisition_histories')
+
+        if os.path.exists('r2_histories'):
+            shutil.rmtree('r2_histories')
+
     design = f3dasm.Design(
         dict_input={
             'data_dimensionality': 2,
-            'data_fun_name': 'AlpineN2',
+            'data_fun_name': 'Sphere',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.9,
             'data_initial_doe_size_hf': 8,
-            'data_initial_doe_size_lf': 1,
-            'regression_type': 'Sogpr',
+            'data_initial_doe_size_lf': 5,
+            # 'regression_type': 'Sogpr',
+            'regression_type': 'MultitaskGPR',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': True,
             'optimization_trial': 0,
-            'optimization_lf_cost': .0,
+            'optimization_lf_cost': 0.5,
+            # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
-            'optimization_acquisition_type': 'LogExpectedImprovement',
+            # 'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
-            'optimization_acquisition_type': 'adaptive',
+            # 'optimization_acquisition_type': 'VFUpperConfidenceBound',
+            # 'optimization_acquisition_type': 'VFLogExpectedImprovement',
+            'optimization_acquisition_type': 'VFLogProbabilityOfImprovement',
+            # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': -1.0,
-            # optimization_hyperparameter_selection values: fixed, multinomial, random, scheduling
+            # optimization_hyperparameter_selection values: fixed (cannot be combined with adaptive acq), multinomial, random, scheduling
             # 'optimization_hyperparameter_selection': 'multinomial',
+            # 'optimization_hyperparameter_selection': 'random',
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
-            'optimization_iterations': 1,
-            'optimization_budget': 5,
+            'optimization_iterations': 10,
+            'optimization_budget': 50,
             'optimization_input_distance_threshold': 'no_threshold',
+            # 'optimization_input_distance_threshold': 0.25,
             'optimization_input_distance_threshold_end': 'fixed_threshold',
-            'optimization_acq_optimizer_type': 'LBFGS',
-            'optimization_acq_restarts': 8,
+            'optimization_acq_optimizer_type': 'Adam',
+            'optimization_acq_restarts': 1,
         },
         dict_output={
             'y_rec': np.nan,
@@ -431,8 +464,8 @@ if __name__ == "__main__":
     design = benchmark_bo_function(
         design,
         data_initial_regional=False,
-        visualize_iteration=True,
+        visualize_iteration=False,
     )
-    logging.info(design.output_data)
+    # logging.info(design.output_data)
 
     plt.show()
