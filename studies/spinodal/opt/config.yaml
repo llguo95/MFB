@@ -14,13 +14,14 @@ design:
       categories: [
         "RBFKernel",
         # "MaternKernel",
+        # "RQKernel",
       ]
     optimization_acquisition_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        # "ProbabilityOfImprovement",
-        # "ExpectedImprovement",
-        "UpperConfidenceBound",
+        # "ProbabilityOfImprovement", # LogPI
+        "ExpectedImprovement", # LogEI
+        # "UpperConfidenceBound",
         ]
   output_space:
     Ro_rec:

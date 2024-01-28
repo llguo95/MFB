@@ -330,7 +330,7 @@ class SpinodalFunction(f3dasm.Function):
                 break
 
             if bool(Objective == 0.) or bool(Objective == 'ERROR'):
-                logging.info('Null objective. Retrying with a random design.')
+                logging.error('Null objective. Retrying with a random design.')
                 input_x_scaled = np.random.rand(*input_x.shape)
                 input_x = self.scale_bounds[:, 0] + input_x_scaled * \
                     (self.scale_bounds[:, 1] - self.scale_bounds[:, 0])
