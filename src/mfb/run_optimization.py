@@ -115,18 +115,18 @@ def run_optimization_with_doe(
 
     else:
         optimizer.multifidelity_function = function
-        multifidelity_samples_list = []
+        # multifidelity_samples_list = []
 
-        # Format samples for initial DoE
-        for i in range(2):
+        # # Format samples for initial DoE
+        # for i in range(2):
 
-            samples[i].data.data[('input', 'fidelity')] = i * \
-                np.ones(len(samples[i].data))
-            samples[i].data.data = samples[i].data.data.sort_index(axis=1)
+        #     samples[i].data.data[('input', 'fidelity')] = i * \
+        #         np.ones(len(samples[i].data))
+        #     samples[i].data.data = samples[i].data.data.sort_index(axis=1)
 
-            multifidelity_samples_list.append(samples[i])
+        #     multifidelity_samples_list.append(samples[i])
 
-        optimizer.set_data(multifidelity_samples_list)
+        # optimizer.set_data(multifidelity_samples_list)
 
         optimizer.iterate(iterations=iterations,
                           multifidelity_function=function, budget=budget, jobnumber=jobnumber)
