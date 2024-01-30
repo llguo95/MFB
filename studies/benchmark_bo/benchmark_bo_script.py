@@ -58,8 +58,12 @@ def benchmark_bo_function(
     optimization_acquisition_beta = design.get('optimization_acquisition_beta')
     optimization_iterations = design.get('optimization_iterations')
     optimization_budget = design.get('optimization_budget')
+    optimization_input_distance_threshold_lf = design.get(
+        'optimization_input_distance_threshold_lf')
     optimization_input_distance_threshold = design.get(
         'optimization_input_distance_threshold')
+    optimization_input_distance_threshold_end_lf = design.get(
+        'optimization_input_distance_threshold_end_lf')
     optimization_input_distance_threshold_end = design.get(
         'optimization_input_distance_threshold_end')
     optimization_acq_optimizer_type = design.get(
@@ -197,7 +201,10 @@ def benchmark_bo_function(
         optimization_parameters_class = mfb.optimization.BayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.BayesianOptimizationTorch
     else:
-        # optimization_acquisition_class = mfb.machinelearning.acquisition_functions.VFUpperConfidenceBound
+
+        if optimization_acquisition_type == 'adaptive':
+            optimization_acquisition_type = 'VFUpperConfidenceBound'  # placeholder
+
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
         )
@@ -349,18 +356,34 @@ def benchmark_bo_function(
 
     # Optimization-related
     # derivative
-    optimization_parameters = optimization_parameters_class(
-        regressor=regressor_class,
-        acquisition=optimization_acquisition_class,
-        regressor_hyperparameters=regression_parameters,
-        acquisition_hyperparameters=optimization_acquisition_parameters,
-        hyperparameter_selection=optimization_hyperparameter_selection,
-        # bma=optimization_regression_bma,
-        visualize_iteration=visualize_iteration,
-        input_distance_threshold=optimization_input_distance_threshold,
-        input_distance_threshold_end=optimization_input_distance_threshold_end,
-        save_r2=save_r2,
-    )
+    if regression_type == 'Sogpr':
+        optimization_parameters = optimization_parameters_class(
+            regressor=regressor_class,
+            acquisition=optimization_acquisition_class,
+            regressor_hyperparameters=regression_parameters,
+            acquisition_hyperparameters=optimization_acquisition_parameters,
+            hyperparameter_selection=optimization_hyperparameter_selection,
+            # bma=optimization_regression_bma,
+            visualize_iteration=visualize_iteration,
+            input_distance_threshold=optimization_input_distance_threshold,
+            input_distance_threshold_end=optimization_input_distance_threshold_end,
+            save_r2=save_r2,
+        )
+    else:
+        optimization_parameters = optimization_parameters_class(
+            regressor=regressor_class,
+            acquisition=optimization_acquisition_class,
+            regressor_hyperparameters=regression_parameters,
+            acquisition_hyperparameters=optimization_acquisition_parameters,
+            hyperparameter_selection=optimization_hyperparameter_selection,
+            # bma=optimization_regression_bma,
+            visualize_iteration=visualize_iteration,
+            input_distance_threshold_lf=optimization_input_distance_threshold_lf,
+            input_distance_threshold=optimization_input_distance_threshold,
+            input_distance_threshold_end_lf=optimization_input_distance_threshold_end_lf,
+            input_distance_threshold_end=optimization_input_distance_threshold_end,
+            save_r2=save_r2,
+        )
 
     #######################
     # Parameters: level 6 #
@@ -418,13 +441,12 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 2,
+            'data_dimensionality': 3,
             'data_fun_name': 'Sphere',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.9,
-            'data_initial_doe_size_hf': 8,
-            'data_initial_doe_size_lf': 5,
-            # 'regression_type': 'Sogpr',
+            'data_initial_doe_size_hf': 4,
+            'data_initial_doe_size_lf': 50,
             'regression_type': 'MultitaskGPR',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': True,
@@ -434,11 +456,12 @@ if __name__ == "__main__":
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
+            # 'optimization_acquisition_type': 'ThompsonSampling',
             # 'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'VFUpperConfidenceBound',
-            # 'optimization_acquisition_type': 'VFLogExpectedImprovement',
-            'optimization_acquisition_type': 'VFLogProbabilityOfImprovement',
+            'optimization_acquisition_type': 'VFLogExpectedImprovement',
+            # 'optimization_acquisition_type': 'VFLogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': -1.0,
@@ -448,9 +471,10 @@ if __name__ == "__main__":
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
             'optimization_iterations': 10,
-            'optimization_budget': 50,
+            'optimization_budget': 10,
+            'optimization_input_distance_threshold_lf': 'no_threshold',
             'optimization_input_distance_threshold': 'no_threshold',
-            # 'optimization_input_distance_threshold': 0.25,
+            'optimization_input_distance_threshold_end_lf': 'fixed_threshold',
             'optimization_input_distance_threshold_end': 'fixed_threshold',
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
