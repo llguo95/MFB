@@ -143,8 +143,13 @@ def spinodal_opt(
 
     # Optimization-related
     # derivative
+    if regression_type == 'Sogpr':
+        best_f = -np.inf if optimization_maximize else np.inf
+    else:
+        best_f = [-np.inf if optimization_maximize else np.inf] * 2
+
     optimization_acquisition_parameters = mfb.optimization.Acquisition_Parameters(
-        best_f=-np.inf if optimization_maximize else np.inf,
+        best_f=best_f,
         maximize=optimization_maximize,
         log=True,
     )
@@ -159,7 +164,17 @@ def spinodal_opt(
         optimization_parameters_class = mfb.optimization.BayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.BayesianOptimizationTorch
     else:
-        optimization_acquisition_class = mfb.machinelearning.acquisition_functions.VFUpperConfidenceBound
+        # optimization_acquisition_class = mfb.machinelearning.acquisition_functions.VFUpperConfidenceBound
+        # optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
+        # optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
+
+        optimization_acquisition_type = 'VF' + optimization_acquisition_type
+        if optimization_acquisition_type == 'adaptive':
+            optimization_acquisition_type = 'VFUpperConfidenceBound'  # placeholder
+
+        optimization_acquisition_class = getattr(
+            mfb.machinelearning.acquisition_functions, optimization_acquisition_type
+        )
         optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
 
