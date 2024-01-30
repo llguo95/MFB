@@ -18,6 +18,7 @@ import pandas as pd
 import f3dasm
 import torch
 from sklearn.preprocessing import StandardScaler
+from scipy.spatial import distance_matrix
 
 # Locals
 from ..machinelearning.acquisition_functions import ExpectedImprovement, MeanStdCombination, ProbabilityOfImprovement, UpperConfidenceBound, VFExpectedImprovement, VFProbabilityOfImprovement, VFUpperConfidenceBound
@@ -25,7 +26,7 @@ from ..machinelearning.gpr import Cokgj, Cokgj_Parameters, Sogpr, Sogpr_Paramete
 from ..optimization.acquisition_optimizer import Acquisition_Parameters, optimize_multifidelity_acquisition
 from ..sampling.sobolsequence_torch import SobolSequence_torch
 from ..functions.function import MultiFidelityFunction
-from ..utils import plot_iteration
+from ..utils import gp_metrics, plot_ada_input, plot_iteration
 
 
 #                                                          Authorship & Credits
@@ -61,7 +62,9 @@ class MFBayesianOptimizationTorch_Parameters(
     bma: bool = False
     save_progress: bool = True
     save_r2: bool = False
+    input_distance_threshold_lf: float = 'no_threshold'
     input_distance_threshold: float = 'no_threshold'
+    input_distance_threshold_end_lf: float = 'fixed_threshold'
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
 
@@ -168,17 +171,26 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         df.to_csv(
             'optimization_histories/optimization_history_%d.csv' % jobnumber)
 
-    def save_hyperparameter_progress(self, acquisition_name, jobnumber):
+    def save_hyperparameter_progress(self, acquisition_name, fid, jobnumber, threshold=None, threshold_met=None,):
         if not os.path.exists('acquisition_histories'):
             os.mkdir('acquisition_histories')
         if not os.path.exists('acquisition_histories/acquisition_history_%d.csv' % jobnumber):
-            df = pd.DataFrame(
-                columns=['Acquisition'], data=[acquisition_name]
-            )
+            if threshold is None:
+                df = pd.DataFrame(
+                    columns=['fidelity', 'Acquisition'], data=[(fid, acquisition_name)]
+                )
+            else:
+                df = pd.DataFrame(
+                    columns=['fidelity', 'Acquisition', 'Threshold', 'Threshold met'], data=[(fid, acquisition_name, threshold, threshold_met)]
+                )
         else:
             df = pd.read_csv(
                 'acquisition_histories/acquisition_history_%d.csv' % jobnumber, index_col=0)
-            df.loc[len(df.index)] = [acquisition_name]
+            if threshold is None:
+                df.loc[len(df.index)] = [fid, acquisition_name]
+            else:
+                df.loc[len(df.index)] = [fid, acquisition_name,
+                                         threshold, threshold_met]
         df.to_csv(
             'acquisition_histories/acquisition_history_%d.csv' % jobnumber)
 
@@ -211,6 +223,166 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         omega_2 = a2 / (a1 + a2)
 
         return omega_1, omega_2
+
+    def _select_new_candidate(self, surrogate, model_lf, vf_weights, cr, jobnumber, iteration):
+        if self.parameter.input_distance_threshold == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
+            acquisition = self.parameter.acquisition(
+                model=surrogate.model,
+                model_lf=model_lf,
+                vf_weights=vf_weights,
+                cr=cr,
+                **self.parameter.acquisition_hyperparameters.__dict__,
+            )
+
+            # Optimize the multi-fidelity acquisition and return new values
+            new_x, cost, fid = optimize_multifidelity_acquisition(
+                multifidelity_acq_f=acquisition,
+                multifidelity_function=self.multifidelity_function,
+                dimensionality=self.dimensionality,
+                optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
+            )
+
+            if self.parameter.hyperparameter_selection != 'fixed':
+                self.save_hyperparameter_progress(
+                    acquisition_name=self.parameter.acquisition.__name__,
+                    fid=fid,
+                    jobnumber=jobnumber,
+                )
+        else:
+            if self.parameter.input_distance_threshold_lf == 'no_threshold':
+                input_values = self.data[1].get_input_data().values
+
+                exploitation_scores = []
+                new_x_candidates = []
+                acquisition_classes = [
+                    VFExpectedImprovement,
+                    VFUpperConfidenceBound,
+                    VFProbabilityOfImprovement,
+                ]
+
+                for acquisition_class in acquisition_classes:
+                    if acquisition_class.__name__ == "VFUpperConfidenceBound":
+                        self.parameter.acquisition_hyperparameters.beta = (
+                            self.parameter.acquisition_hyperparameters.maximize * 2 - 1) * 2.
+                    else:
+                        self.parameter.acquisition_hyperparameters.beta = 0.
+                    acquisition = self.parameter.acquisition(
+                        model=surrogate.model,
+                        model_lf=model_lf,
+                        vf_weights=vf_weights,
+                        cr=cr,
+                        **self.parameter.acquisition_hyperparameters.__dict__,
+                    )
+
+                    # Determine new points to be added to GP training data
+                    new_x, cost, fid = optimize_multifidelity_acquisition(
+                        multifidelity_acq_f=acquisition,
+                        multifidelity_function=self.multifidelity_function,
+                        dimensionality=self.dimensionality,
+                        optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
+                    )
+                    new_x_candidates.append(new_x)
+
+                    # Calculate input-based minimum distances score
+                    input_values_new = np.vstack((input_values.copy(), new_x))
+                    dist_mat_new = distance_matrix(
+                        input_values_new, input_values_new)
+
+                    dist_min_list = []
+                    for dist_row in dist_mat_new[:-1, :-1]:
+                        dist_row_min = dist_row[dist_row > 0.].min()
+                        dist_min_list.append(dist_row_min)
+
+                    dist_median = np.median(dist_min_list)
+                    new_min = dist_mat_new[-1][dist_mat_new[-1] > 0.].min()
+
+                    # Calculate exploitation score in (-inf, +inf)
+                    exploitation_score = np.log10(dist_median / new_min)
+
+                    exploitation_scores.append((fid, exploitation_score))
+
+                if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
+                    threshold = self.parameter.input_distance_threshold
+                else:
+                    threshold = iteration / self.parameter.iterations * \
+                        self.parameter.input_distance_threshold_end + \
+                        (1 - iteration / self.parameter.iterations) * \
+                        self.parameter.input_distance_threshold
+
+                if self.dimensionality == 2 and self.parameter.visualize_iteration:
+                    plot_ada_input(
+                        x=input_values[:, 0],
+                        y=input_values[:, 1],
+                        threshold=threshold,
+                        dist_median=dist_median,
+                        new_x_candidates=new_x_candidates
+                    )
+
+                # Accept acquisition candidates based on exploitation scores and threshold
+                accepted_indices = (np.array(exploitation_scores)[
+                                    :, 1] < threshold) + (np.array(exploitation_scores)[:, 0] == 0)
+
+                accepted_candidates = np.array(new_x_candidates)[
+                    accepted_indices]
+                accepted_acquisition_classes = np.array(
+                    acquisition_classes)[accepted_indices]
+
+                if len(accepted_candidates) != 0:
+                    # Select candidate randomly from accepted candidates
+                    if self.parameter.hyperparameter_selection == 'multinomial':
+                        accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
+                            self.parameter.acq_probs[accepted_indices])
+                        new_x_index = np.random.multinomial(
+                            1, accepted_probs).argmax()
+                    elif self.parameter.hyperparameter_selection == 'random':
+                        new_x_index = np.random.choice(
+                            range(len(accepted_candidates))
+                        )
+                    fid = exploitation_scores[new_x_index][0]
+                    self.save_hyperparameter_progress(
+                        acquisition_name=accepted_acquisition_classes[new_x_index].__name__,
+                        fid=fid,
+                        jobnumber=jobnumber,
+                        threshold=threshold,
+                        threshold_met=['NA', True][fid],
+                    )
+                    new_x = accepted_candidates[new_x_index]
+
+                    if fid != 0 and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
+                        threshold -= .05
+                else:
+                    # Select candidate randomly if there are no acceptable candidates, and make note
+                    logging.info(
+                        "job %d iteration %d / %d: No acceptable candidate with threshold %f. Selecting randomly." % (
+                            jobnumber, iteration +
+                            1, self.parameter.iterations, self.parameter.input_distance_threshold
+                        )
+                    )
+
+                    if self.parameter.hyperparameter_selection == 'multinomial':
+                        new_x_index = np.random.multinomial(
+                            1, self.parameter.acq_probs).argmax()
+                    elif self.parameter.hyperparameter_selection == 'random':
+                        new_x_index = np.random.choice(
+                            range(len(acquisition_classes))
+                        )
+                    fid = exploitation_scores[new_x_index][0]
+                    self.save_hyperparameter_progress(
+                        acquisition_name=acquisition_classes[new_x_index].__name__,
+                        fid=exploitation_scores[new_x_index][0],
+                        jobnumber=jobnumber,
+                        threshold=threshold,
+                        threshold_met=['NA', False][fid],
+                    )
+                    new_x = new_x_candidates[new_x_index]
+
+                    if fid != 0 and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
+                        threshold += .05
+
+                if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
+                    self.parameter.input_distance_threshold = threshold
+
+        return new_x, cost, fid
 
     def update_step(
             self, multifidelity_function: MultiFidelityFunction,
@@ -301,6 +473,32 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             surrogate_lf = regressor_lf.train()
         surrogate = regressor.train()
 
+        if self.parameter.save_r2:
+            # ONLY use for synthetic (cheap) data
+
+            sampler = SobolSequence_torch(design=design, seed=0)
+            test_x_samples = sampler.get_samples(numsamples=512)
+            test_x = torch.tensor(
+                test_x_samples.get_input_data().values).to(torch.float32)
+            # observed_pred = surrogate.predict(test_x)
+            observed_pred_hf = surrogate.predict(
+                [torch.tensor([]), test_x.clone()])
+
+            exact_y = multifidelity_function.fidelity_functions[1](
+                test_x_samples.get_input_data().values)  # Expensive!
+
+            df = gp_metrics(
+                scaler=self.scalers[1],
+                exact_y=exact_y.flatten(),
+                observed_pred=observed_pred_hf,
+            )
+
+            self.save_r2_progress(
+                r2=df['2']['R^2_p'],
+                mse=df['2']['mean p-error'],
+                jobnumber=jobnumber
+            )
+
         # Define sampler needed to evaluate preditive means
         sampler = SobolSequence_torch(design=design)
 
@@ -330,21 +528,30 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         )
 
         # Build the multi-fidelity acquisition function
-        acquisition = self.parameter.acquisition(
-            model=surrogate.model,
+        new_x, cost, fid = self._select_new_candidate(
+            surrogate=surrogate,
             model_lf=model_lf,
             vf_weights=vf_weights,
             cr=cr,
-            **self.parameter.acquisition_hyperparameters.__dict__,
+            jobnumber=jobnumber,
+            iteration=iteration,
         )
 
-        # Optimize the multi-fidelity acquisition and return new values
-        new_x, cost, fid = optimize_multifidelity_acquisition(
-            multifidelity_acq_f=acquisition,
-            multifidelity_function=multifidelity_function,
-            dimensionality=self.dimensionality,
-            optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
-        )
+        # acquisition = self.parameter.acquisition(
+        #     model=surrogate.model,
+        #     model_lf=model_lf,
+        #     vf_weights=vf_weights,
+        #     cr=cr,
+        #     **self.parameter.acquisition_hyperparameters.__dict__,
+        # )
+
+        # # Optimize the multi-fidelity acquisition and return new values
+        # new_x, cost, fid = optimize_multifidelity_acquisition(
+        #     multifidelity_acq_f=acquisition,
+        #     multifidelity_function=multifidelity_function,
+        #     dimensionality=self.dimensionality,
+        #     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
+        # )
 
         # Calculate candidate objective (potentially expensive)
         fun_eval = multifidelity_function.fidelity_functions[fid]
@@ -362,7 +569,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 jobnumber=jobnumber,
             )
 
-        return new_x, new_obj, cost, fid, surrogate, surrogate_lf, acquisition, self.scalers
+        # return new_x, new_obj, cost, fid, surrogate, surrogate_lf, acquisition, self.scalers
+        return new_x, new_obj, cost, fid, surrogate, surrogate_lf, self.scalers
 
     def recommend(self, multifidelity_function):
         """Method to provide high-fidelity design parameter
@@ -497,9 +705,11 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # )
 
                 # Perform the update step
-                x, y, cost, fid, surrogate, surrogate_lf, acquisition, scalers = self.update_step(
+                # x, y, cost, fid, surrogate, surrogate_lf, acquisition, scalers = self.update_step(
+                x, y, cost, fid, surrogate, surrogate_lf, scalers = self.update_step(
                     multifidelity_function=multifidelity_function,
                     jobnumber=jobnumber,
+                    iteration=i,
                 )
 
                 # Visualization
@@ -508,7 +718,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                         function_plot = multifidelity_function.fidelity_functions[1].base_fun
                     else:
                         function_plot = multifidelity_function.fidelity_functions[1]
-                    plot_iteration(function=function_plot, train_data=self.data, surrogate=surrogate, surrogate_lf=surrogate_lf, acquisition=acquisition,
+                    plot_iteration(function=function_plot, train_data=self.data, surrogate=surrogate, surrogate_lf=surrogate_lf, acquisition=...,
                                    scaler=scalers, iteration=i,)
 
                 # Set parameters based on maximization or minimization problem
@@ -667,9 +877,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         ]
 
         acqs = [
-            ExpectedImprovement,
-            ProbabilityOfImprovement,
-            UpperConfidenceBound,
+            VFExpectedImprovement,
+            VFProbabilityOfImprovement,
+            VFUpperConfidenceBound,
         ]
 
         if self.parameter.hyperparameter_selection == "multinomial":
