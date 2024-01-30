@@ -315,6 +315,71 @@ class ProbabilityOfImprovement():
         return res
 
 
+class ThompsonSampling():
+    r"""Single-outcome Thompson Sampling (TS).
+
+    Thompson Sampling. Only
+    supports the case of q=1. Requires the posterior to be Gaussian. The model
+    must be single-outcome.
+
+    `[FORMULA GOES HERE]`
+
+    Example:
+        >>> [EXAMPLE GOES HERE]
+    """
+
+    def __init__(
+        self,
+        model: botorch.models.model.Model,
+        best_f: Union[float, torch.Tensor],
+        beta: None = 0,
+        maximize: bool = True,
+        seed: int = 0,
+        **kwargs
+    ):
+        r"""Single-outcome Probability of Improvement.
+
+        Args:
+            model: A fitted single-outcome model.
+            best_f: Either a scalar or a `b`-dim Tensor (batch mode)
+            representing the best function value observed so far
+            (assumed noiseless).
+            maximize: If True, consider the problem a maximization problem.
+        """
+        # self.register_buffer("best_f", torch.as_tensor(best_f))
+        self.maximize = maximize
+        self.model = model
+        self.best_f = best_f
+        self.beta = beta
+        self.seed = seed
+
+    def __call__(self, X: torch.Tensor) -> torch.Tensor:
+        r"""Evaluate the Probability of Improvement on the candidate set X.
+
+        Args:
+            X: A `(b1 x ... bk) x 1 x d`-dim
+            batched tensor of `d`-dim design points.
+
+        Returns:
+            A `(b1 x ... bk)`-dim tensor of Probability of Improvement values
+            at the given design points `X`.
+        """
+
+        # Get into evaluation (predictive posterior) mode
+        self.model.eval()
+        self.model.likelihood.eval()
+        with gpytorch.settings.fast_pred_var():
+            observed_pred = self.model.likelihood(
+                self.model(X[None, :].to(torch.float32)))
+        torch.manual_seed(seed=self.seed)
+        res = observed_pred.rsample()
+        if torch.isnan(res):
+            res = observed_pred.mean
+        if not self.maximize:
+            res = -res
+        return res
+
+
 class MeanStdCombination(Acquisition):
 
     def __init__(
