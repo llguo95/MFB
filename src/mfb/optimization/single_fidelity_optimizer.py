@@ -72,6 +72,20 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
     parameter: BayesianOptimizationTorch_Parameters = \
         BayesianOptimizationTorch_Parameters()
 
+    def scale_input(self, bounds):
+        """Method to scale the GP training input data by fidelity by the given bounds.
+        """
+        lower, upper = bounds.T
+        self.data.data.data['input'] = (
+            self.data.get_input_data() - lower) / (upper - lower)
+
+    def inverse_scale_input(self, bounds):
+        """Method to scale the GP training input data by fidelity by the given bounds.
+        """
+        lower, upper = bounds.T
+        self.data.data.data['input'] = self.data.get_input_data(
+        ) * (upper - lower) + lower
+
     def scale_output(self):
         """Method to scale the GP training output data
         and return the scaler object.
@@ -334,22 +348,22 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         self.dimensionality = len(design.input_space)
 
         # Update best output value found so far if applicable
-        if self.parameter.acquisition_hyperparameters.best_f is not None:
-            best_f_old = self.parameter.acquisition_hyperparameters.best_f
+        best_f_old = self.parameter.acquisition_hyperparameters.best_f
 
-            if self.parameter.acquisition_hyperparameters.maximize:
-                best_f_new = np.amax(self.data.data.data['output'].values)
-                self.parameter.acquisition_hyperparameters.best_f = np.amax(
-                    [best_f_old, best_f_new])
-            else:
-                best_f_new = np.amin(self.data.data.data['output'].values)
-                self.parameter.acquisition_hyperparameters.best_f = np.amin(
-                    [best_f_old, best_f_new])
+        if self.parameter.acquisition_hyperparameters.maximize:
+            best_f_new = np.amax(self.data.data.data['output'].values)
+            self.parameter.acquisition_hyperparameters.best_f = np.amax(
+                [best_f_old, best_f_new])
+        else:
+            best_f_new = np.amin(self.data.data.data['output'].values)
+            self.parameter.acquisition_hyperparameters.best_f = np.amin(
+                [best_f_old, best_f_new])
 
-        # Scale output training data
+        # Scale input and output training data
+        self.scale_input(bounds=function.scale_bounds)
         self.scaler = self.scale_output()
 
-        # Normalize best high-fidelity objective value
+        # Normalize best objective value
         self.parameter.acquisition_hyperparameters.best_f = float(self.scaler.transform(
             np.array(
                 [[self.parameter.acquisition_hyperparameters.best_f]]
@@ -431,18 +445,20 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             iteration=iteration,
         )
 
-        # Unnormalize best high-fidelity objective value
+        # Unnormalize best objective value
         self.parameter.acquisition_hyperparameters.best_f = float(self.scaler.inverse_transform(
             np.array(
                 [[self.parameter.acquisition_hyperparameters.best_f]]
             )
         ))
 
-        # Unscale candidate design
+        # Undo the training input and candidate scaling
+        self.inverse_scale_input(bounds=function.scale_bounds)
         lower, upper = function.scale_bounds.T
         new_x_unscaled = new_x * (upper - lower) + lower
 
-        new_obj = function(new_x_unscaled)  # Expensive evaluation
+        # Calculate candidate objective (potentially expensive)
+        new_obj = function(new_x_unscaled)
 
         try:
             function.iteration_number += 1

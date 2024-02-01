@@ -424,7 +424,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             bounds=multifidelity_function.fidelity_functions[0].scale_bounds)
         self.scalers = self.scale_output()
 
-        # Normalize best high-fidelity objective values
+        # Normalize best objective values
         self.parameter.acquisition_hyperparameters.best_f = [
             float(
                 self.scalers[fidelity].transform(
@@ -463,9 +463,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 parameter=self.parameter.regressor_hyperparameters_sogpr
             )
 
-        # Undo the training input and output scaling
-        self.inverse_scale_input(
-            bounds=multifidelity_function.fidelity_functions[0].scale_bounds)
+        # Undo the training output scaling
         self.inverse_scale_output()
 
         # Train multi-fidelity GP regressor(s) to get surrogate(s)
@@ -553,11 +551,26 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         #     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
         # )
 
-        # Calculate candidate objective (potentially expensive)
+        # Unnormalize best objective values
+        self.parameter.acquisition_hyperparameters.best_f = [
+            float(
+                self.scalers[fidelity].inverse_transform(
+                    np.array(
+                        [[self.parameter.acquisition_hyperparameters.best_f[fidelity]]]
+                    )
+                )
+            )
+            for fidelity in range(len(self.data))
+        ]
+
+        # Undo the training input and candidate scaling
+        self.inverse_scale_input(
+            bounds=multifidelity_function.fidelity_functions[0].scale_bounds)
         fun_eval = multifidelity_function.fidelity_functions[fid]
         lower, upper = fun_eval.scale_bounds.T
         new_x_unscaled = new_x * (upper - lower) + lower
 
+        # Calculate candidate objective (potentially expensive)
         new_obj = fun_eval(new_x_unscaled)
 
         if self.parameter.save_progress:
