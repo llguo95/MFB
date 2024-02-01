@@ -237,9 +237,9 @@ def spinodal_opt(
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
         ].drop([data_fidelity_parameter_name, 'scale_factor', 'time_max', 'time_step'], axis=1).values
 
-        # Scale the input data
-        lower, upper = bounds.T
-        input_arr = (input_arr - lower) / (upper - lower)
+        # # Scale the input data
+        # lower, upper = bounds.T
+        # input_arr = (input_arr - lower) / (upper - lower)
 
         samples_fidelity.add_numpy_arrays(input_arr, output_arr)
         optimization_fidelity_initial_does.append(samples_fidelity)
