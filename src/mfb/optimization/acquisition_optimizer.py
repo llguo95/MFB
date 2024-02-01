@@ -110,8 +110,14 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
             new_x = x0_max.clone()
 
     # Return the best value found across all trials and iterations
-    new_x = new_x.detach().numpy()[None, :]
-    acq_val = acq_val.detach().numpy().item()
+    if new_x is None:
+        logging.error(
+            "Failed to optimize acquisition function. Selecting random design candidate.")
+        new_x = np.random.rand(1, dimensionality)
+        acq_val = -np.inf
+    else:
+        new_x = new_x.detach().numpy()[None, :]
+        acq_val = acq_val.detach().numpy().item()
 
     return new_x, acq_val
 
