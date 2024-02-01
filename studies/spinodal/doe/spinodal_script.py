@@ -118,7 +118,7 @@ def spinodal_objective(
     start = time.time()
     # Please change this name into the name of your local (non-hpc) machine.
     if socket.gethostname() == 'hp':
-        np.savetxt(Output_Temp, [np.zeros(3)])
+        np.savetxt(Output_Temp, [np.zeros(5)])
     else:
         os.system(cmdl)
     end = time.time()
@@ -131,7 +131,7 @@ def spinodal_objective(
         Objective = np.loadtxt(Output_Temp)
         logging.info("Objective found: %s" % str(Objective))
     else:
-        Objective = ['ERROR'] * 3
+        Objective = ['ERROR'] * 5
         logging.error("Objective not found.")
 
     return Objective, simulation_time
