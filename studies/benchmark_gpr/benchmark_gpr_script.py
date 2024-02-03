@@ -206,7 +206,7 @@ def benchmark_gpr_function(
             train_y = torch.tensor(
                 samples.get_output_data().values.flatten())
 
-            # # Scaling the output
+            # Scaling the output
             if fidelity == 0:
                 scaler = StandardScaler()
                 scaler.fit(train_y.numpy()[:, None])
@@ -237,6 +237,14 @@ def benchmark_gpr_function(
 
     # Regression-related
     # derivative
+
+    y_lf = regression_train_data[0].get_output_data().values
+    y_hf = regression_train_data[1].get_output_data().values
+
+    n_min = min(len(y_lf), len(y_hf))
+
+    fidelity_corrcoeff = np.corrcoef(
+        y_lf[:n_min].flatten(), y_hf[:n_min].flatten())
 
     regressor = regression_class(
         train_data=regression_train_data,
@@ -269,6 +277,7 @@ def benchmark_gpr_function(
     #     scale_training_data=True,
     # )
 
+    design.set('fidelity_corrcoeff', fidelity_corrcoeff[0, 1])
     design.set('mse', df['2']['mean p-error'])
     design.set('r2', df['2']['R^2_p'])
 
