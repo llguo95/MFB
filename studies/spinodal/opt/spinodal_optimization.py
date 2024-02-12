@@ -320,8 +320,8 @@ class SpinodalFunction(f3dasm.Function):
 
     def __call__(self, input_x: f3dasm.ExperimentData) -> np.ndarray:
 
-        input_x[input_x == 90.] = 90. - 1e-2
-        input_x[input_x == 0.] = 0. + 1e-2
+        input_x[np.round(input_x, 2) == 90.] = 90. - 1e-2
+        input_x[np.round(input_x, 2) == 0.] = 0. + 1e-2
 
         Objective = 0.
         while bool(Objective == 0.) or bool(Objective == 'ERROR'):
