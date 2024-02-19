@@ -119,7 +119,8 @@ class NoiseInterpolator(_Augmentor):
         # Construct white noise of the same shape as the input
         noise = self.noise_var * np.random.randn(*input_row_scaled.shape)
         # Convex combination of scaled input and
-        input_row_scaled_augmented = self.aug_coeff * input_row_scaled \
+        # input_row_scaled_augmented = self.aug_coeff * input_row_scaled \
+        input_row_scaled_augmented = input_row_scaled \
             + (1 - self.aug_coeff) * noise
         # Scale the input back
         input_row_augmented = scaler.inverse_transform(
