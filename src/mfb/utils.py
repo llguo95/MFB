@@ -4,6 +4,7 @@
 # =============================================================================
 
 # Third-party
+import functools
 import gpytorch
 from sklearn.preprocessing import StandardScaler
 import numpy as np
