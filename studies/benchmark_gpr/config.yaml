@@ -40,13 +40,26 @@ function_name_categories: [
 ]
 
 dimensionality_categories: [
-  "1",
+  # "1",
   "2",
   "3",
   # "5",
 ]
 
 trial_categories: [
+  "0", 
+  # "1", 
+  # "2", 
+  # "3", 
+  # "4",
+  # "5",
+  # "6",
+  # "7",
+  # "8",
+  # "9",
+]
+
+regression_seed_categories: [
   "0", 
   "1", 
   "2", 
@@ -59,48 +72,49 @@ trial_categories: [
   "9",
 ]
 
+
 aug_type_categories: [
   "noise",
-  "bias",
+  # "bias",
 ]
 
 aug_coefficient_categories: [
   # "0.1",
-  "0.75",
-  # "0.9",
+  # "0.75",
+  "0.9",
   # "1.0",
 ]
 
 data_training_size_lf_categories: [
-  "4",
+  # "4",
   # "12",
-  "20",
+  # "20",
   # "28",
   "36",
   # "44",
-  "52",
+  # "52",
   # "60",
-  "68",
+  # "68",
   # "76",
 ]
 
 data_training_size_hf_categories: [
-  "2",
+  # "2",
   # "6",
-  "10",
+  # "10",
   # "14",
   "18",
   # "22",
-  "26",
+  # "26",
   # "30",
-  "34",
+  # "34",
   # "38",
 ]
 
 regression_type_categories: [
   "Sogpr",
   # "Cokgj",
-  "MultitaskGPR",
+  # "MultitaskGPR",
   # "Cokgd",
 ]
 
@@ -111,8 +125,48 @@ regression_covar_base_name_categories: [
 ]
 
 regression_noise_fix_categories : [
-  "True",
-  "False",
+  "0",
+  "1",
+]
+
+regression_noise_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_outputscale_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_lengthscale_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_noise_hf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_outputscale_hf_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_lengthscale_hf_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_rho_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_covar_factor_fix_categories : [
+  "0",
+  # "1",
 ]
 
 design:
@@ -146,6 +200,10 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${trial_categories}
 
+    regression_seed:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_seed_categories}
+
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_type_categories}
@@ -157,6 +215,38 @@ design:
     regression_noise_fix:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_noise_fix_categories}
+    
+    regression_noise_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_noise_lf_fix_categories}
+    
+    regression_outputscale_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_outputscale_lf_fix_categories}
+    
+    regression_lengthscale_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_lengthscale_lf_fix_categories}
+    
+    regression_noise_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_noise_hf_fix_categories}
+    
+    regression_outputscale_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_outputscale_hf_fix_categories}
+    
+    regression_lengthscale_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_lengthscale_hf_fix_categories}
+    
+    regression_rho_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_rho_fix_categories}
+    
+    regression_covar_factor_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_covar_factor_fix_categories}
 
   output_space:
     r2:

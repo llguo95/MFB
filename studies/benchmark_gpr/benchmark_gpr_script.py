@@ -1,7 +1,9 @@
 import logging
+import os
 import time
 import gpytorch
 from matplotlib import pyplot as plt
+from mfb.utils import plot_mll
 from sklearn.preprocessing import StandardScaler
 import torch
 import f3dasm
@@ -12,6 +14,10 @@ import mfb
 def benchmark_gpr_function(
     design: f3dasm.Design,
     data_initial_regional: bool = False,
+    hf_aug_coeff: float = 1.,
+    verbose_training=False,
+    visualize_gpr=False,
+    visualize_mll=False,
 ):
     start = time.time()
 
@@ -33,9 +39,18 @@ def benchmark_gpr_function(
 
     # Regression-related
     # design
+    regression_seed = design.get('regression_seed')
     regression_type = design.get('regression_type')
     regression_covar_base_name = design.get('regression_covar_base_name')
     regression_noise_fix = design.get('regression_noise_fix')
+    regression_noise_lf_fix = design.get('regression_noise_lf_fix')
+    regression_outputscale_lf_fix = design.get('regression_outputscale_lf_fix')
+    regression_lengthscale_lf_fix = design.get('regression_lengthscale_lf_fix')
+    regression_noise_hf_fix = design.get('regression_noise_hf_fix')
+    regression_outputscale_hf_fix = design.get('regression_outputscale_hf_fix')
+    regression_lengthscale_hf_fix = design.get('regression_lengthscale_hf_fix')
+    regression_rho_fix = design.get('regression_rho_fix')
+    regression_covar_factor_fix = design.get('regression_covar_factor_fix')
 
     # meta
     regression_training_iter = 150
@@ -70,6 +85,26 @@ def benchmark_gpr_function(
         gpytorch.kernels, regression_covar_base_name
     )
 
+    fix_name_value_list = []
+    if regression_noise_fix:
+        fix_name_value_list.append(('noise', 1e-6))
+    if regression_noise_lf_fix:
+        fix_name_value_list.append(('noise_lf', 1e-6))
+    if regression_outputscale_lf_fix:
+        fix_name_value_list.append(('outputscale_lf', 1.))
+    if regression_lengthscale_lf_fix:
+        fix_name_value_list.append(('lengthscale_lf', .2))
+    if regression_noise_hf_fix:
+        fix_name_value_list.append(('noise_hf', 1e-6))
+    if regression_outputscale_hf_fix:
+        fix_name_value_list.append(('outputscale_hf', 1.))
+    if regression_lengthscale_hf_fix:
+        fix_name_value_list.append(('lengthscale_hf', .2))
+    if regression_rho_fix:
+        fix_name_value_list.append(('rho', 1.))
+    if regression_covar_factor_fix:
+        fix_name_value_list.append(('covar_factor', 1.))
+
     #######################
     # Parameters: level 3 #
     #######################
@@ -98,14 +133,16 @@ def benchmark_gpr_function(
 
     # Regression-related
     # derivative
+    torch.manual_seed(seed=regression_seed)
+
     regression_parameters_class = getattr(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
     regression_class = getattr(mfb.machinelearning.gpr, regression_type)
 
     if regression_type in ["Cokgj", "Cokgd"]:
-        if regression_type == "Cokgj":
-            regression_noise_fix = 0
+        # if regression_type == "Cokgj":
+        #     regression_noise_fix = 0
         # Note: no fidelity mixture
         regression_mean = torch.nn.ModuleList([
             regression_mean_base_class(),
@@ -113,16 +150,23 @@ def benchmark_gpr_function(
         ])
         # Note: no fidelity mixture
         regression_covar = torch.nn.ModuleList([
-            gpytorch.kernels.ScaleKernel(regression_covar_base_class(
-                ard_num_dims=regression_kernel_ard_num_dims)),
-            gpytorch.kernels.ScaleKernel(regression_covar_base_class(
-                ard_num_dims=regression_kernel_ard_num_dims)),
+            gpytorch.kernels.ScaleKernel(
+                regression_covar_base_class(
+                    ard_num_dims=regression_kernel_ard_num_dims,
+                )
+            ),
+            gpytorch.kernels.ScaleKernel(
+                regression_covar_base_class(
+                    ard_num_dims=regression_kernel_ard_num_dims,
+                )
+            ),
         ])
     else:
         regression_mean = regression_mean_base_class()
         regression_covar = gpytorch.kernels.ScaleKernel(
             regression_covar_base_class(
-                ard_num_dims=regression_kernel_ard_num_dims)
+                ard_num_dims=regression_kernel_ard_num_dims,
+            )
         )
 
     #######################
@@ -150,13 +194,14 @@ def benchmark_gpr_function(
         opt_algo=regression_opt_class,
         opt_algo_kwargs=regression_opt_kwargs,
         training_iter=regression_training_iter,
+        verbose_training=verbose_training,
     )
 
     ###
 
     fidelity_functions = []
 
-    for aug_coeff in [data_aug_coeff, 1.]:
+    for aug_coeff in [data_aug_coeff, hf_aug_coeff]:
         if data_analytic:
             if data_aug_type == 'noise':
                 noise_augmentor = mfb.functions.NoiseInterpolator(
@@ -218,6 +263,12 @@ def benchmark_gpr_function(
                 scaler.transform(train_y.numpy()[:, None]).flatten())
 
             samples.add_output(output=train_y_scaled)
+            # if fidelity == 0:
+            #     fidelity_name = 'lf'
+            # else:
+            #     fidelity_name = 'hf'
+            # samples.data.data.to_csv(
+            #     '/home/leoguo/GitHub/MFB/studies/benchmark_gpr/r2_study_datasets/%d_%d_%d_%s.csv' % (data_training_size_lf, data_training_size_hf, data_seed, fidelity_name))
             regression_train_data_list.append(samples)
     else:
         # To be implemented accordingly
@@ -244,7 +295,13 @@ def benchmark_gpr_function(
         parameter=regression_parameters,
     )
 
-    surrogate = regressor.train()
+    surrogate = regressor.train(
+        fix_name_value_list=fix_name_value_list,
+    )
+
+    if visualize_mll:
+        plot_mll(model=surrogate.model, train_x=regressor.train_x,
+                 train_y_scaled=regressor.train_y, regression_type=regression_type)
 
     with torch.no_grad(), gpytorch.settings.fast_pred_var():
         observed_pred = surrogate.predict(test_x=test_x, scalers=scalers)
@@ -261,13 +318,18 @@ def benchmark_gpr_function(
         observed_pred=observed_pred,
     )
 
-    # mfb.utils.plot_iteration(
-    #     function=data_fun,
-    #     train_data=regression_train_data,
-    #     surrogate=surrogate,
-    #     scaler=scalers,
-    #     scale_training_data=True,
-    # )
+    if regression_type == 'Sogpr':
+        scalers = scalers[1]
+
+    if visualize_gpr:
+        mfb.utils.plot_iteration(
+            function=data_fun,
+            train_data=regression_train_data,
+            surrogate=surrogate,
+            scaler=scalers,
+            scale_training_data=True,
+            regression_type=regression_type,
+        )
 
     if regression_type != 'Sogpr':
         y_lf = regression_train_data[0].get_output_data().values
@@ -297,15 +359,24 @@ if __name__ == "__main__":
     design = f3dasm.Design(
         dict_input={
             'data_dimensionality': 1,
-            'data_fun_name': 'Sphere',
-            'data_aug_type': 'noise',
-            'data_aug_coeff': 0.25,
-            'data_training_size_lf': 50,
-            'data_training_size_hf': 5,
+            'data_fun_name': 'AlpineN2',
+            'data_aug_type': 'bias',
+            'data_aug_coeff': 0.8,
+            'data_training_size_lf': 32,
+            'data_training_size_hf': 8,
             'data_seed': 0,
-            'regression_type': 'Sogpr',
+            'regression_seed': 0,
+            'regression_type': 'Cokgj',
             'regression_covar_base_name': 'RBFKernel',
-            'regression_noise_fix': True,
+            'regression_noise_fix': 0,
+            'regression_noise_lf_fix': 0,
+            'regression_outputscale_lf_fix': 1,
+            'regression_lengthscale_lf_fix': 0,
+            'regression_noise_hf_fix': 1,
+            'regression_outputscale_hf_fix': 1,
+            'regression_lengthscale_hf_fix': 0,
+            'regression_rho_fix': 0,
+            'regression_covar_factor_fix': 0,
         },
         dict_output={
             'r2': np.nan,
@@ -314,7 +385,13 @@ if __name__ == "__main__":
     )
 
     design = benchmark_gpr_function(
-        design, data_initial_regional=False,)
+        design=design,
+        data_initial_regional=False,
+        # hf_aug_coeff=.99,
+        # verbose_training=True,
+        # visualize_gpr=True,
+        # visualize_mll=True,
+    )
     logging.info(design.output_data)
 
     plt.show()

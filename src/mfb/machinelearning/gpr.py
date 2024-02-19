@@ -34,6 +34,8 @@ from .adapters.torch_implementations import TorchGPRegressor, TorchGPSurrogate
 import f3dasm
 import torch
 import gpytorch
+from gpytorch.constraints import Interval
+from gpytorch.priors import Prior
 from gpytorch.models import ExactGP
 from gpytorch.models.exact_prediction_strategies import \
     DefaultPredictionStrategy as GPyTorch_PredictionStrategy
@@ -288,6 +290,8 @@ class Cokgj_Parameters:
         gpytorch.kernels.ScaleKernel(
         gpytorch.kernels.RBFKernel())
     noise_fix: bool = False
+    noise_lf_fix: bool = False
+    noise_hf_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
@@ -300,8 +304,7 @@ class CokgjModel(MultifidelityGPModel):
 
     num_outputs = 1
 
-    def __init__(self, train_x, train_y, likelihood, mean_module, covar_module,
-                 rho=[1.0], noise=[0., 0.]):
+    def __init__(self, train_x, train_y, likelihood, mean_module, covar_module):
         """PyTorch cokriging model with joint model selection (Cokgj) [1]
 
         [1] Marc C Kennedy and Anthony O’Hagan. “Predicting the output from a
@@ -314,8 +317,6 @@ class CokgjModel(MultifidelityGPModel):
             likelihood (gpytorch.likelihood.Likelihood): Likelihood function
             mean_module (gpytorch.means.Mean): Prior mean function
             covar_module (gpytorch.kernels.Kernel): Prior covariance function
-            rho (list, optional): Scaling parameter. Defaults to [1.0].
-            noise (list, optional): Noise parameter. Defaults to [0., 0.].
         """
         super(CokgjModel, self).__init__(train_x, train_y, likelihood)
         self.train_x = train_x
@@ -323,13 +324,53 @@ class CokgjModel(MultifidelityGPModel):
         self.likelihood = likelihood
         self.mean_module_list = mean_module
         self.covar_module_list = covar_module
-        # self.rho = rho
-        self.noise = noise  # noiseless Forrester problem
-        # TODO: add parameter bounds (rho)
-        self.rho = torch.nn.Parameter(torch.zeros(1))
-        # self.noise = torch.nn.Parameter(torch.ones(2))
-        # #TODO: add parameter bounds (noises)
-        # self.prediction_strategy = self._set_prediction_strategy()
+
+        self.register_parameter(
+            name="raw_noise_lf",
+            parameter=torch.nn.Parameter(
+                torch.nn.init.normal_(torch.zeros(1))
+            ),
+        )
+
+        self.register_parameter(
+            name="raw_noise_hf",
+            parameter=torch.nn.Parameter(
+                torch.nn.init.normal_(torch.zeros(1))
+            ),
+        )
+
+        self.register_constraint("raw_noise_lf",
+                                 gpytorch.constraints.Positive())
+
+        self.register_constraint("raw_noise_hf",
+                                 gpytorch.constraints.Positive())
+
+        self.register_parameter(
+            name="raw_rho",
+            parameter=torch.nn.Parameter(
+                torch.nn.init.normal_(torch.zeros(1))
+            ),
+        )
+
+    @property
+    def noise_lf(self):
+        return self.raw_noise_lf_constraint.transform(self.raw_noise_lf)
+
+    @property
+    def noise_hf(self):
+        return self.raw_noise_hf_constraint.transform(self.raw_noise_hf)
+
+    @property
+    def noise(self):
+        return torch.cat([self.noise_lf, self.noise_hf])
+
+    @property
+    def rho(self):
+        if hasattr(self, "raw_rho_constraint"):
+            rho = self.raw_rho_constraint.transform(self.raw_rho)
+        else:
+            rho = self.raw_rho
+        return rho
 
     def forward(self, x, x2=None):
         """Method to evaluate the Cokgj regression model.
@@ -342,6 +383,8 @@ class CokgjModel(MultifidelityGPModel):
         Returns:
             gpytorch.distributions.MultivariateNormal: Predictive distribution
         """
+
+        # print(self.noise.tolist())
 
         if x2 is None:
             # Construct mean vector and covariance matrix
@@ -488,6 +531,23 @@ class Cokgj(TorchGPRegressor):
         return train_x_list, train_y_list
 
 
+class IndexKernel_MFB(gpytorch.kernels.IndexKernel):
+
+    def __init__(self, num_tasks: int, rank: int = 1, prior: Prior = None, var_constraint: Interval = None, **kwargs):
+        super().__init__(num_tasks, rank, prior, var_constraint, **kwargs)
+
+        self.register_parameter(
+            name="raw_covar_factor",
+            parameter=torch.nn.Parameter(
+                torch.randn(*self.batch_shape, num_tasks, rank)
+            )
+        )
+
+    @property
+    def covar_factor(self):
+        return self.raw_covar_factor_constraint.transform(self.raw_covar_factor)
+
+
 @dataclass
 class MultitaskGPR_Parameters:
     """Pre-initialized hyperparameters for
@@ -502,6 +562,8 @@ class MultitaskGPR_Parameters:
         gpytorch.kernels.ScaleKernel(
         gpytorch.kernels.RBFKernel())
     noise_fix: bool = False
+    noise_lf_fix: bool = False
+    noise_hf_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
@@ -534,8 +596,47 @@ class MultitaskGPModel(MultifidelityGPModel):
 
         # We learn an IndexKernel for 2 tasks
         # (so we'll actually learn 2x2=4 tasks with correlations)
-        self.task_covar_module = gpytorch.kernels.IndexKernel(
-            num_tasks=2, rank=1)
+        # self.task_covar_module = gpytorch.kernels.IndexKernel(
+        self.task_covar_module = IndexKernel_MFB(
+            num_tasks=2, rank=1
+        )
+
+        self.task_covar_module.register_constraint(
+            'raw_var',
+            gpytorch.constraints.Interval(1e-6, 1.1e-6)
+        )
+
+        self.register_parameter(
+            name="raw_noise_lf",
+            parameter=torch.nn.Parameter(
+                torch.nn.init.normal_(torch.zeros(1))
+            ),
+        )
+
+        self.register_parameter(
+            name="raw_noise_hf",
+            parameter=torch.nn.Parameter(
+                torch.nn.init.normal_(torch.zeros(1))
+            ),
+        )
+
+        self.register_constraint("raw_noise_lf",
+                                 gpytorch.constraints.Positive())
+
+        self.register_constraint("raw_noise_hf",
+                                 gpytorch.constraints.Positive())
+
+    @property
+    def noise_lf(self):
+        return self.raw_noise_lf_constraint.transform(self.raw_noise_lf)
+
+    @property
+    def noise_hf(self):
+        return self.raw_noise_hf_constraint.transform(self.raw_noise_hf)
+
+    @property
+    def noise(self):
+        return torch.cat([self.noise_lf, self.noise_hf])
 
     def forward(self, x, x2=None):
         """Method to evaluate the MultitaskGPModel regression model.
@@ -555,10 +656,13 @@ class MultitaskGPModel(MultifidelityGPModel):
                 x[k] = torch.cat([x_k, x2_k])
 
         i = []
+        noise_vectors = []
         for k, x_k in enumerate(x):
             i.append(k * torch.ones(x_k.shape))
+            noise_vectors.append(self.noise[k] * torch.ones(len(x_k)))
 
         i = torch.cat(i)
+        noise_matrix = torch.cat(noise_vectors).diag()
         x = torch.cat(x)
 
         mean_x = self.mean_module(x)
@@ -569,6 +673,7 @@ class MultitaskGPModel(MultifidelityGPModel):
         covar_i = self.task_covar_module(i)
         # Multiply the two together to get the covariance we want
         covar = covar_x.mul(covar_i)
+        covar += noise_matrix
 
         return gpytorch.distributions.MultivariateNormal(mean_x, covar)
 
