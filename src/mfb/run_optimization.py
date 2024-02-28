@@ -5,6 +5,7 @@ Module to optimize benchmark optimization functions
 # =============================================================================
 
 # Standard
+import copy
 from typing import List
 
 # Third-party
@@ -25,9 +26,9 @@ __status__ = 'Stable'
 
 
 def run_initial_doe(
-        number_of_samples: int or List[int],
-        sampler: f3dasm.Sampler,
-        function: f3dasm.Function,
+    number_of_samples: int or List[int],
+    sampler: f3dasm.Sampler,
+    function: f3dasm.Function,
 ):
     # Method needed?
     """Method to construct & save initial DoE *sequentially*.
@@ -66,6 +67,7 @@ def run_optimization_with_doe(
     function: f3dasm.Function,
     iterations: int,
     samples: f3dasm.design.ExperimentData,
+    samples_bounds=None,
     budget: int = None,
     jobnumber: int = 0,
 ) -> f3dasm.design.ExperimentData:
@@ -91,9 +93,14 @@ def run_optimization_with_doe(
 
     # Iterate
     if budget is None:
-        optimizer.iterate(iterations=iterations,
-                          function=function, jobnumber=jobnumber)
-        res_data = optimizer.extract_data()
+        optimizer.iterate(
+            iterations=iterations,
+            function=function,
+            jobnumber=jobnumber,
+            samples_bounds=samples_bounds,
+        )
+        # res_data = optimizer.extract_data()
+        res_data = copy.deepcopy(optimizer.train_data)
 
         if optimizer.parameter.acquisition_hyperparameters.maximize:
             rec = res_data.data.data.iloc[res_data.data.data.output.idxmax()]
@@ -101,39 +108,30 @@ def run_optimization_with_doe(
             rec = res_data.data.data.iloc[res_data.data.data.output.idxmin()]
         x_rec = rec.input.values
 
-        # Unscale candidate design
-        lower, upper = function.scale_bounds.T
-        x_rec_unscaled = x_rec * (upper - lower) + lower
+        # # Unscale candidate design
+        # lower, upper = function.scale_bounds.T
+        # x_rec_unscaled = x_rec * (upper - lower) + lower
 
         y_rec = rec.output.values.flatten()
 
         res = {
             "history": res_data.data.data,
-            "x_rec": x_rec_unscaled,
+            "x_rec": x_rec,
             'y_rec': y_rec,
         }
 
     else:
         optimizer.multifidelity_function = function
-        # multifidelity_samples_list = []
 
-        # # Format samples for initial DoE
-        # for i in range(2):
-
-        #     samples[i].data.data[('input', 'fidelity')] = i * \
-        #         np.ones(len(samples[i].data))
-        #     samples[i].data.data = samples[i].data.data.sort_index(axis=1)
-
-        #     multifidelity_samples_list.append(samples[i])
-
-        # optimizer.set_data(multifidelity_samples_list)
-
-        optimizer.iterate(iterations=iterations,
-                          multifidelity_function=function, budget=budget, jobnumber=jobnumber)
+        optimizer.iterate(
+            iterations=iterations,
+            multifidelity_function=function,
+            budget=budget,
+            jobnumber=jobnumber,
+            samples_bounds=samples_bounds,
+        )
 
         res = optimizer.extract_data()
-
-    # res['history'].to_csv('history_%d.csv' % jobnumber)
 
     # Reset the parameters
     optimizer.__post_init__()

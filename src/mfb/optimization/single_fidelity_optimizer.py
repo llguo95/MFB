@@ -1,4 +1,4 @@
-"""Multi-fidelity function optimizer
+"""Single-fidelity function optimizer
 """
 
 #                                                                       Modules
@@ -12,10 +12,7 @@ from typing import Any, Tuple
 import logging
 from f3dasm.datageneration.functions.function import Function
 import gpytorch
-from mfb.machinelearning.acquisition_functions import ExpectedImprovement, MeanStdCombination, ProbabilityOfImprovement, UpperConfidenceBound
-from mfb.machinelearning.gpr import Sogpr, Sogpr_Parameters
-from mfb.optimization.acquisition_optimizer import Acquisition_Parameters, optimize_acquisition
-from mfb.sampling.sobolsequence_torch import SobolSequence_torch
+
 from sklearn.preprocessing import StandardScaler
 from scipy.spatial import distance_matrix
 
@@ -27,6 +24,10 @@ import torch
 
 # Local
 from ..utils import gp_metrics, plot_iteration, plot_ada_input
+from ..machinelearning.acquisition_functions import ExpectedImprovement, MeanStdCombination, ProbabilityOfImprovement, UpperConfidenceBound
+from ..machinelearning.dataset_to_model import dataset_to_informed_surrogate
+from ..machinelearning.gpr import Sogpr, Sogpr_Parameters
+from ..optimization.acquisition_optimizer import Acquisition_Parameters, optimize_acquisition
 
 
 #                                                          Authorship & Credits
@@ -58,6 +59,7 @@ class BayesianOptimizationTorch_Parameters(
     hyperparameter_selection: str = "fixed"
     bma: bool = False
     save_r2: bool = False
+    gp_initialization: bool = False
     input_distance_threshold: float = 'no_threshold'
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
@@ -76,14 +78,14 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         """Method to scale the GP training input data by fidelity by the given bounds.
         """
         lower, upper = bounds.T
-        self.data.data.data['input'] = (
-            self.data.get_input_data() - lower) / (upper - lower)
+        self.train_data.data.data['input'] = (
+            self.train_data.get_input_data() - lower) / (upper - lower)
 
     def inverse_scale_input(self, bounds):
         """Method to scale the GP training input data by fidelity by the given bounds.
         """
         lower, upper = bounds.T
-        self.data.data.data['input'] = self.data.get_input_data(
+        self.train_data.data.data['input'] = self.train_data.get_input_data(
         ) * (upper - lower) + lower
 
     def scale_output(self):
@@ -91,18 +93,18 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         and return the scaler object.
         """
         scaler = StandardScaler()
-        self.data.data.data['output'] = scaler.fit_transform(
-            self.data.data.data['output'].values)
+        self.train_data.data.data['output'] = scaler.fit_transform(
+            self.train_data.data.data['output'].values)
         return scaler
 
     def inverse_scale_output(self):
         """Method to undo the scaling given a fitted scaler.
         """
-        self.data.data.data['output'] = self.scaler.inverse_transform(
-            self.data.data.data['output'].values
+        self.train_data.data.data['output'] = self.scaler.inverse_transform(
+            self.train_data.data.data['output'].values
         )
 
-    def save_progress(self, new_x, new_obj, function, jobnumber):
+    def save_progress(self, jobnumber, new_x=None, new_obj=None):
         """Method to update and save Bayesian optimization progress.
 
         Args:
@@ -111,37 +113,39 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             new_obj (np.array): new objective value found by evaluation the
                 objective function at new_x.
         """
-        # Unscale input
-        lower, upper = function.scale_bounds.T
-        new_x_unscaled = new_x * (upper - lower) + lower
+
+        path = 'optimization_histories/optimization_history_%d' % jobnumber
 
         if not os.path.exists('optimization_histories'):
             os.mkdir('optimization_histories')
-        if not os.path.exists('optimization_histories/optimization_history_%d.csv' % jobnumber):
+        if not os.path.exists(path + '.csv'):
             # Record entire (initial) history
-            history_input_unscaled = self.data.get_input_data().values * \
-                (upper - lower) + lower
+            history_input = self.data.get_input_data().values
 
-            # Append the new values to existing DoE
-            updated_history = np.vstack(
-                (
-                    np.hstack((history_input_unscaled,
-                               self.data.get_output_data())),
-                    np.hstack((new_x_unscaled, new_obj))
+            if new_x is not None and new_obj is not None:
+                # Append the new values to existing DoE
+                updated_history = np.vstack(
+                    (
+                        np.hstack((history_input,
+                                   self.data.get_output_data())),
+                        np.hstack((new_x, new_obj))
+                    )
                 )
-            )
+            else:
+                updated_history = np.hstack(
+                    (history_input, self.data.get_output_data()))
 
             df = pd.DataFrame(
                 columns=self.data.data.data.columns, data=updated_history
             )
         else:
-            df = pd.read_csv(
-                'optimization_histories/optimization_history_%d.csv' % jobnumber, header=[0, 1], index_col=0)
+            df = pd.read_csv(path + '.csv', header=[0, 1], index_col=0)
             df.loc[len(df.index)] = np.hstack(
-                (new_x_unscaled, new_obj)
+                (new_x, new_obj)
             ).flatten()
-        df.to_csv(
-            'optimization_histories/optimization_history_%d.csv' % jobnumber)
+        df.to_csv(path + '.csv')
+
+        return path
 
     def save_hyperparameter_progress(self, acquisition_name, jobnumber, threshold=None, threshold_met=None,):
         if not os.path.exists('acquisition_histories'):
@@ -210,9 +214,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             acquisition_classes = [
                 ExpectedImprovement,
                 UpperConfidenceBound,
-                ProbabilityOfImprovement
+                ProbabilityOfImprovement,
             ]
 
+            # Loop over all belief model types to obtain design parameter candidates
             for acquisition_class in acquisition_classes:
                 if acquisition_class.__name__ == "UpperConfidenceBound":
                     self.parameter.acquisition_hyperparameters.beta = (
@@ -331,7 +336,28 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         return new_x, acquisition
 
-    def update_step(self, function: f3dasm.Function, jobnumber: int = None, iteration: int = None,) -> Tuple:
+    def _test_train_split(self, n_splits=5):
+        input_data_values = self.data.get_input_data().values
+        output_data_values = self.data.get_output_data().values
+
+        n_test = len(input_data_values) // n_splits
+        train_input_data_values = input_data_values[n_test:]
+        train_output_data_values = output_data_values[n_test:]
+        train_data = f3dasm.ExperimentData(design=self.data.design)
+        train_data.add_numpy_arrays(
+            input=train_input_data_values, output=train_output_data_values)
+
+        test_input_data_values = input_data_values[:n_test]
+        test_output_data_values = output_data_values[:n_test]
+        test_data = f3dasm.ExperimentData(design=self.data.design)
+        test_data.add_numpy_arrays(
+            input=test_input_data_values, output=test_output_data_values)
+
+        self.train_data = train_data
+        self.test_data = test_data
+
+    def update_step(self, function: f3dasm.Function, jobnumber: int = None, iteration: int = None,
+                    samples_bounds=None,) -> Tuple:
         """Update step for Bayesian optimization.
 
         Args:
@@ -343,9 +369,39 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 objective value.
         """
 
-        # Specify design and corresponding dimensionality for regressor
-        design = self.data.design
-        self.dimensionality = len(design.input_space)
+        regression_covar_base_name = None
+        fix_name_value_list = []
+        state_dict = None
+
+        # Initialize Gaussian process
+        if len(self.train_data) == self.n_check and self.parameter.gp_initialization:
+            self.n_check = int(self.n_check * 1.5)
+            _, state_dict = dataset_to_informed_surrogate(
+                regression_type='Sogpr',
+                path=self.path,
+                data_bounds=samples_bounds,
+                n_regression_seeds=1,
+                n_splits=min(5, len(self.train_data) // 2)
+            )
+            regression_covar_base_name = state_dict.pop(
+                'regression_covar_base_name'
+            )
+            fix_name_value_list = state_dict.pop(
+                'fix_name_value_list'
+            )
+
+        # Override kernel type
+        if regression_covar_base_name is not None:
+            regression_covar_base_class = getattr(
+                gpytorch.kernels, regression_covar_base_name
+            )
+            self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
+                regression_covar_base_class(
+                    ard_num_dims=1)
+            )
+
+        # Specify dimensionality for acquisition
+        self.dimensionality = len(self.data.design.input_space)
 
         # Update best output value found so far if applicable
         best_f_old = self.parameter.acquisition_hyperparameters.best_f
@@ -359,11 +415,11 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             self.parameter.acquisition_hyperparameters.best_f = np.amin(
                 [best_f_old, best_f_new])
 
-        # Scale input and output training data
+        # Normalize input training data
         self.scale_input(bounds=function.scale_bounds)
+        # Standardize output training data
         self.scaler = self.scale_output()
-
-        # Normalize best objective value
+        # Standardize best objective value
         self.parameter.acquisition_hyperparameters.best_f = float(self.scaler.transform(
             np.array(
                 [[self.parameter.acquisition_hyperparameters.best_f]]
@@ -380,12 +436,15 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 # Build and train regressor
                 regressor = self.parameter.regressor(
-                    train_data=self.data,
+                    train_data=self.train_data,
                     design=self.data.design,
                     parameter=self.parameter.regressor_hyperparameters,
                 )
 
-                surrogate = regressor.train()
+                surrogate = regressor.train(
+                    fix_name_value_list=fix_name_value_list,
+                    state_dict=state_dict,
+                )
 
             surrogate_list.append(surrogate)
             model = None
@@ -394,24 +453,21 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Build and train regressor
             regressor = self.parameter.regressor(
-                train_data=self.data,
+                train_data=self.train_data,
                 design=self.data.design,
                 parameter=self.parameter.regressor_hyperparameters,
             )
 
-            surrogate = regressor.train()
+            surrogate = regressor.train(
+                fix_name_value_list=fix_name_value_list,
+                state_dict=state_dict,
+            )
 
             if self.parameter.save_r2:
-                # ONLY use for synthetic (cheap) data
+                test_x = torch.tensor(self.test_data.get_input_data().values)
+                observed_pred = surrogate.predict(test_x.to(torch.float32))
 
-                sampler = SobolSequence_torch(design=self.data.design, seed=0)
-                test_x_samples = sampler.get_samples(numsamples=512)
-                test_x = torch.tensor(
-                    test_x_samples.get_input_data().values).to(torch.float32)
-                observed_pred = surrogate.predict(test_x)
-
-                exact_y = function(
-                    test_x_samples.get_input_data().values)  # Expensive!
+                exact_y = self.test_data.get_output_data().values
 
                 df = gp_metrics(
                     scaler=self.scaler,
@@ -427,9 +483,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             model = surrogate.model
 
-        # Reverse scale output training data
-        self.inverse_scale_output()
-
         # Build acquisition function
         if self.parameter.acquisition.__name__ == 'MeanStdAcqCombination':
             self.parameter.acquisition_hyperparameters.base_acq = self.parameter.acquisition_hyperparameters.base_acq_class(
@@ -438,44 +491,41 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 **self.parameter.acquisition_hyperparameters.__dict__
             )
 
-        new_x, acquisition = self._select_new_candidate(
+        # Select new design parameter candidate
+        new_x_scaled, acquisition = self._select_new_candidate(
             function=function,
             surrogate=surrogate,
             jobnumber=jobnumber,
             iteration=iteration,
         )
 
-        # Unnormalize best objective value
+        # Undo normalization of the input training data
+        self.inverse_scale_input(bounds=function.scale_bounds)
+        # Undo standardization of the output training data
+        self.inverse_scale_output()
+        # Undo standardization of the best objective value
         self.parameter.acquisition_hyperparameters.best_f = float(self.scaler.inverse_transform(
             np.array(
                 [[self.parameter.acquisition_hyperparameters.best_f]]
             )
         ))
 
-        # Undo the training input and candidate scaling
-        self.inverse_scale_input(bounds=function.scale_bounds)
+        # Calculate candidate objective
         lower, upper = function.scale_bounds.T
-        new_x_unscaled = new_x * (upper - lower) + lower
-
-        # Calculate candidate objective (potentially expensive)
-        new_obj = function(new_x_unscaled)
-
-        try:
-            function.iteration_number += 1
-        except:
-            pass
+        new_x = new_x_scaled * (upper - lower) + lower
+        new_obj = function(new_x)  # EXPENSIVE!
 
         if self.parameter.save_progress:
-            self.save_progress(
+            self.path = self.save_progress(
                 new_x=new_x,
                 new_obj=new_obj,
-                function=function,
                 jobnumber=jobnumber,
             )
 
         return new_x, new_obj, surrogate, acquisition, self.scaler
 
-    def iterate(self, iterations: int, function: Function, jobnumber: int):
+    def iterate(self, iterations: int, function: Function, jobnumber: int,
+                samples_bounds=None,):
         """Calls the update_step function multiple times.
 
         Parameters
@@ -490,6 +540,18 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         self.parameter.iterations = iterations
 
+        if self.parameter.save_r2:
+            n_splits = min(5, len(self.data) // 2)
+            self._test_train_split(n_splits=n_splits,)
+        else:
+            self.train_data = self.data
+
+        self.n_check = int(len(self.train_data))
+        if self.parameter.save_progress:
+            self.path = self.save_progress(
+                jobnumber=jobnumber,
+            )
+
         start = time.time()
         for i in range(iterations):
 
@@ -501,7 +563,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform the update step
             x, y, surrogate, acquisition, scaler = self.update_step(
-                function=function, jobnumber=jobnumber, iteration=i,
+                function=function,
+                jobnumber=jobnumber,
+                iteration=i,
+                samples_bounds=samples_bounds,
             )
 
             # # Error tolerance threshold
@@ -530,10 +595,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             # Set values based on maximization or minimization problem
             if self.parameter.acquisition_hyperparameters.maximize:
                 flip = 1
-                opt_val = self.data.get_output_data().values.max()
+                opt_val = self.train_data.get_output_data().values.max()
             else:
                 flip = -1
-                opt_val = self.data.get_output_data().values.min()
+                opt_val = self.train_data.get_output_data().values.min()
 
             # Perform actions based on new optimum found
             if bool(flip * float(y) > flip * opt_val):
@@ -547,12 +612,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             else:
                 self.parameter.acquisition_hyperparameters.stagnation += 1
 
-            try:
-                function.iteration_number = i + 1
-            except:
-                pass
-
-            self.add_iteration_to_data(x, y)
+            # self.add_iteration_to_data(x, y)
+            self.train_data.add_numpy_arrays(input=x, output=y)
 
             if self.parameter.hyperparameter_selection == 'scheduling':
                 self.parameter.scheduling_iteration += 1

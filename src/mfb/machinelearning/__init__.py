@@ -16,6 +16,9 @@ from .acquisition_functions import (
     ExpectedImprovement,
     VFUpperConfidenceBound,
 )
+from .dataset_to_model import (
+    dataset_to_informed_surrogate,
+)
 
 #                                                          Authorship & Credits
 # =============================================================================
