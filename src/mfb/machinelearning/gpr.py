@@ -25,10 +25,9 @@ from typing import Any, List
 import functools
 import math
 
-from mfb.machinelearning.regression import Surrogate
-
 # Local
-from .adapters.torch_implementations import TorchGPRegressor, TorchGPSurrogate
+from .adapters.torch_implementations import TorchGPRegressor
+from .regression import Surrogate
 
 # Third-party
 import f3dasm
@@ -283,12 +282,22 @@ class Cokgj_Parameters:
 
     likelihood: gpytorch.likelihoods.Likelihood = \
         gpytorch.likelihoods.GaussianLikelihood()
-    mean: gpytorch.means.Mean or List[gpytorch.means.Mean] = \
-        gpytorch.means.ZeroMean(
-    )
-    kernel: gpytorch.kernels.Kernel or List[gpytorch.kernels.Kernel] = \
+    mean: torch.nn.ModuleList = torch.nn.ModuleList([
+        gpytorch.means.ZeroMean(),
+        gpytorch.means.ZeroMean(),
+    ])
+    kernel: torch.nn.ModuleList = torch.nn.ModuleList([
         gpytorch.kernels.ScaleKernel(
-        gpytorch.kernels.RBFKernel())
+            gpytorch.kernels.RBFKernel(
+                ard_num_dims=1,
+            )
+        ),
+        gpytorch.kernels.ScaleKernel(
+            gpytorch.kernels.RBFKernel(
+                ard_num_dims=1,
+            )
+        ),
+    ])
     noise_fix: bool = False
     noise_lf_fix: bool = False
     noise_hf_fix: bool = False
@@ -394,26 +403,31 @@ class CokgjModel(MultifidelityGPModel):
         else:
             # Construct concatenated mean vector and
             # "Kronecker"-style covariance block matrix
-            mean_x1 = self._construct_mean_module(x)
-            mean_x2 = self._construct_mean_module(x2)
-            mean_x = torch.cat([mean_x1, mean_x2])
 
-            covar_x11 = self._construct_covar_module(x)
-            covar_x12 = self._construct_covar_module(x, x2)
-            covar_x22 = self._construct_covar_module(x2, x2)
+            if len(x2[0]) == 0:
+                x_tot = [torch.cat((x[0], x2[0])), torch.cat((x[1], x2[1]))]
+                mean_x = self._construct_mean_module(x_tot)
+                covar_x = self._construct_covar_module(x_tot)
+            else:
+                mean_x1 = self._construct_mean_module(x)
+                mean_x2 = self._construct_mean_module(x2)
+                mean_x = torch.cat([mean_x1, mean_x2])
 
-            covar_x1 = linear_operator.operators.CatLinearOperator(
-                covar_x11, covar_x12, dim=1,
-            )
+                covar_x11 = self._construct_covar_module(x)
+                covar_x12 = self._construct_covar_module(x, x2)
+                covar_x22 = self._construct_covar_module(x2, x2)
 
-            covar_x2 = linear_operator.operators.CatLinearOperator(
-                covar_x12.T.float(), covar_x22, dim=1,
-            )
+                covar_x1 = linear_operator.operators.CatLinearOperator(
+                    covar_x11, covar_x12, dim=1,
+                )
 
-            covar_x = linear_operator.operators.CatLinearOperator(
-                covar_x1, covar_x2, dim=0,
-            )
-            pass
+                covar_x2 = linear_operator.operators.CatLinearOperator(
+                    covar_x12.T.float(), covar_x22, dim=1,
+                )
+
+                covar_x = linear_operator.operators.CatLinearOperator(
+                    covar_x1, covar_x2, dim=0,
+                )
 
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
 
