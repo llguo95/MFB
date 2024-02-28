@@ -141,8 +141,6 @@ def benchmark_gpr_function(
     regression_class = getattr(mfb.machinelearning.gpr, regression_type)
 
     if regression_type in ["Cokgj", "Cokgd"]:
-        # if regression_type == "Cokgj":
-        #     regression_noise_fix = 0
         # Note: no fidelity mixture
         regression_mean = torch.nn.ModuleList([
             regression_mean_base_class(),

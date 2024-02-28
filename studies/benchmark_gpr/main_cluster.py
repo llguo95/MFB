@@ -43,7 +43,12 @@ def main(config):
             ].index
         ).reset_index(drop=True)
 
-        # Filter out redundant train data size related experiments ?
+        # Filter out excessive MLL slices
+        df_input_filter = df_input_filter[
+            np.sum(
+                df_input_filter.input.values[:, -9:].astype(int), axis=1
+            ) < 4
+        ].reset_index(drop=True)
 
         data.add(data=df_input_filter)
 
