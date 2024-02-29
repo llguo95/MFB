@@ -451,17 +451,29 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         else:
             surrogate_list = None
 
-            # Build and train regressor
-            regressor = self.parameter.regressor(
-                train_data=self.train_data,
-                design=self.data.design,
-                parameter=self.parameter.regressor_hyperparameters,
-            )
+            try:
+                # Build and train regressor
+                regressor = self.parameter.regressor(
+                    train_data=self.train_data,
+                    design=self.data.design,
+                    parameter=self.parameter.regressor_hyperparameters,
+                )
 
-            surrogate = regressor.train(
-                fix_name_value_list=fix_name_value_list,
-                state_dict=state_dict,
-            )
+                surrogate = regressor.train(
+                    fix_name_value_list=fix_name_value_list,
+                    state_dict=state_dict,
+                )
+            except:
+                # Build and train (standard) regressor
+                logging.info(
+                    "job %d: bad state dictionary found. Reverting to standard regressor model parameters." % jobnumber
+                )
+                regressor = self.parameter.regressor(
+                    train_data=self.train_data,
+                    design=self.data.design,
+                )
+
+                surrogate = regressor.train()
 
             if self.parameter.save_r2:
                 test_x = torch.tensor(self.test_data.get_input_data().values)

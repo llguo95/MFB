@@ -572,10 +572,29 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         else:
             surrogate_lf = None
 
-        surrogate = regressor.train(
-            fix_name_value_list=fix_name_value_list,
-            state_dict=state_dict,
-        )
+        try:
+            # Build and train regressor
+            regressor = self.parameter.regressor(
+                train_data=self.train_data,
+                design=self.data.design,
+                parameter=self.parameter.regressor_hyperparameters,
+            )
+
+            surrogate = regressor.train(
+                fix_name_value_list=fix_name_value_list,
+                state_dict=state_dict,
+            )
+        except:
+            # Build and train (standard) regressor
+            logging.info(
+                "job %d: bad state dictionary found. Reverting to standard regressor model parameters." % jobnumber
+            )
+            regressor = self.parameter.regressor(
+                train_data=self.train_data,
+                design=self.data.design,
+            )
+
+            surrogate = regressor.train()
 
         if self.parameter.save_r2:
             # # ONLY use for synthetic (cheap) data
@@ -626,8 +645,10 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             else:
                 observed_pred_hf = surrogate.predict(
                     [torch.tensor([]), test_x.clone()])
-                observed_pred_lf = surrogate_lf.predict(
-                    test_x.to(torch.float32))
+                # observed_pred_lf = surrogate_lf.predict(
+                #     test_x.to(torch.float32))
+                observed_pred_lf = surrogate.predict(
+                    [test_x.clone(), torch.tensor([])])
                 model_lf = surrogate_lf.model
 
         # Calculate high-to-low fidelity cost ratio

@@ -665,19 +665,30 @@ class MultitaskGPModel(MultifidelityGPModel):
         """
 
         # Concatenate task index (i) and space (x) inputs
-        if x2 is not None:
-            for k, (x_k, x2_k) in enumerate(zip(x, x2)):
-                x[k] = torch.cat([x_k, x2_k])
-
         i = []
         noise_vectors = []
         for k, x_k in enumerate(x):
-            i.append(k * torch.ones(x_k.shape))
+            i.append(k * torch.ones(len(x_k), 1))
             noise_vectors.append(self.noise[k] * torch.ones(len(x_k)))
 
         i = torch.cat(i)
-        noise_matrix = torch.cat(noise_vectors).diag()
         x = torch.cat(x)
+        noise_vectors = torch.cat(noise_vectors)
+
+        if x2 is not None:
+            i2 = []
+            noise_vectors2 = []
+            for k, x_k in enumerate(x2):
+                i2.append(k * torch.ones(len(x_k), 1))
+                noise_vectors2.append(self.noise[k] * torch.ones(len(x_k)))
+
+            i2 = torch.cat(i2)
+            x2 = torch.cat(x2)
+            noise_vectors2 = torch.cat(noise_vectors2)
+
+            i = torch.cat([i, i2])
+            x = torch.cat([x, x2])
+            noise_vectors = torch.cat([noise_vectors, noise_vectors2])
 
         mean_x = self.mean_module(x)
 
@@ -687,6 +698,8 @@ class MultitaskGPModel(MultifidelityGPModel):
         covar_i = self.task_covar_module(i)
         # Multiply the two together to get the covariance we want
         covar = covar_x.mul(covar_i)
+
+        noise_matrix = noise_vectors.diag()
         covar += noise_matrix
 
         return gpytorch.distributions.MultivariateNormal(mean_x, covar)

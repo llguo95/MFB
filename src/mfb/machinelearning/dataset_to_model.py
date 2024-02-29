@@ -194,8 +194,7 @@ def dataset_to_informed_surrogate(
                 fix_name_value_list_full[index] for index in fix_name_value_indices
             ]
 
-            # for regression_covar_base_name in ['MaternKernel', 'RBFKernel', 'RQKernel']:
-            for regression_covar_base_name in ['MaternKernel']:
+            for regression_covar_base_name in ['MaternKernel', 'RBFKernel', 'RQKernel']:
                 # for regression_covar_base_name in ['MaternKernel']:
 
                 # print()
