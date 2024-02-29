@@ -576,7 +576,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             # Build and train regressor
             regressor = self.parameter.regressor(
                 train_data=self.train_data,
-                design=self.data.design,
+                design=self.train_data[0].design,
                 parameter=self.parameter.regressor_hyperparameters,
             )
 
@@ -591,7 +591,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
             regressor = self.parameter.regressor(
                 train_data=self.train_data,
-                design=self.data.design,
+                design=self.train_data[0].design,
             )
 
             surrogate = regressor.train()
