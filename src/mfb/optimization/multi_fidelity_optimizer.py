@@ -263,8 +263,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_lf == 'no_threshold':
                 self.parameter.input_distance_threshold_lf = np.inf
 
-            input_values = self.data[1].get_input_data().values
-
             exploitation_scores = []
             new_x_candidates = []
             acquisition_classes = [
@@ -296,6 +294,11 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
                 )
                 new_x_candidates.append(new_x)
+
+                if fid == 0:
+                    input_values = self.train_data[0].get_input_data().values
+                else:
+                    input_values = self.train_data[1].get_input_data().values
 
                 # Calculate input-based minimum distances score
                 input_values_new = np.vstack((input_values.copy(), new_x))
@@ -505,7 +508,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         # Update best output values found so far
         best_f_old = self.parameter.acquisition_hyperparameters.best_f
-        for fidelity, fidelity_data in enumerate(self.data):
+        for fidelity, fidelity_data in enumerate(self.train_data):
             if self.parameter.acquisition_hyperparameters.maximize:
                 best_f_new_fidelity = float(
                     fidelity_data.get_output_data().max().values
@@ -522,7 +525,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
         # Specify single design and corresponding dimensionality for regressor
-        self.dimensionality = len(self.data[0].design.input_space)
+        self.dimensionality = len(self.train_data[0].design.input_space)
 
         # Normalize input training data
         self.scale_input(
@@ -538,7 +541,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     )
                 )
             )
-            for fidelity in range(len(self.data))
+            for fidelity in range(len(self.train_data))
         ]
 
         # # Building training data object to train the regressor
@@ -555,7 +558,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         regressor = self.parameter.regressor(
             # train_data=train_data,
             train_data=self.train_data,
-            design=self.data[0].design,
+            design=self.train_data[0].design,
             parameter=self.parameter.regressor_hyperparameters,
         )
 
@@ -564,7 +567,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             # in the case of multi-task GPR
             regressor_lf = Sogpr(
                 train_data=self.train_data[0],
-                design=self.data[0].design,
+                design=self.train_data[0].design,
                 parameter=self.parameter.regressor_hyperparameters_sogpr
             )
 
@@ -631,7 +634,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
 
         # Define sampler needed to evaluate predictive means
-        sampler = SobolSequence_torch(design=self.data[0].design)
+        sampler = SobolSequence_torch(design=self.train_data[0].design)
 
         test_x = torch.tensor(sampler.get_samples(
             numsamples=500).get_input_data().values)
@@ -651,7 +654,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 #     test_x.to(torch.float32))
                 observed_pred_lf = surrogate.predict(
                     [test_x.clone(), torch.tensor([])])
-                model_lf = surrogate_lf.model
+                # model_lf = surrogate_lf.model
+                model_lf = None
 
         # Calculate high-to-low fidelity cost ratio
         cr = multifidelity_function.costs[1] / multifidelity_function.costs[0]
@@ -700,7 +704,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     )
                 )
             )
-            for fidelity in range(len(self.data))
+            for fidelity in range(len(self.train_data))
         ]
 
         # Calculate candidate objective

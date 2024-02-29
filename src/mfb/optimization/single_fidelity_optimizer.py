@@ -207,7 +207,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
         else:
-            input_values = self.data.get_input_data().values
 
             exploitation_scores = []
             new_x_candidates = []
@@ -237,8 +236,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                     acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
                 )
-
                 new_x_candidates.append(new_x)
+
+                input_values = self.train_data.get_input_data().values
 
                 # Calculate input-based minimum distances score
                 input_values_new = np.vstack((input_values.copy(), new_x))
@@ -403,17 +403,17 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
 
         # Specify dimensionality for acquisition
-        self.dimensionality = len(self.data.design.input_space)
+        self.dimensionality = len(self.train_data.design.input_space)
 
         # Update best output value found so far if applicable
         best_f_old = self.parameter.acquisition_hyperparameters.best_f
 
         if self.parameter.acquisition_hyperparameters.maximize:
-            best_f_new = np.amax(self.data.data.data['output'].values)
+            best_f_new = np.amax(self.train_data.data.data['output'].values)
             self.parameter.acquisition_hyperparameters.best_f = np.amax(
                 [best_f_old, best_f_new])
         else:
-            best_f_new = np.amin(self.data.data.data['output'].values)
+            best_f_new = np.amin(self.train_data.data.data['output'].values)
             self.parameter.acquisition_hyperparameters.best_f = np.amin(
                 [best_f_old, best_f_new])
 
@@ -439,7 +439,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # Build and train regressor
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,
-                    design=self.data.design,
+                    design=self.train_data.design,
                     parameter=self.parameter.regressor_hyperparameters,
                 )
 
@@ -457,7 +457,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # Build and train regressor
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,
-                    design=self.data.design,
+                    design=self.train_data.design,
                     parameter=self.parameter.regressor_hyperparameters,
                 )
 
@@ -472,7 +472,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,
-                    design=self.data.design,
+                    design=self.train_data.design,
                 )
 
                 surrogate = regressor.train()
