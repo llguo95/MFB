@@ -205,10 +205,10 @@ def benchmark_bo_function(
     else:
 
         if optimization_acquisition_type == 'adaptive':
-            optimization_acquisition_type = 'VFUpperConfidenceBound'  # placeholder
+            optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
 
         optimization_acquisition_class = getattr(
-            mfb.machinelearning.acquisition_functions, optimization_acquisition_type
+            mfb.machinelearning.acquisition_functions, 'VF' + optimization_acquisition_type
         )
         optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
@@ -445,16 +445,16 @@ if __name__ == "__main__":
     design = f3dasm.Design(
         dict_input={
             'data_dimensionality': 2,
-            'data_fun_name': 'AlpineN2',
+            'data_fun_name': 'Sphere',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.95,
             'data_initial_doe_size_hf': 16,
             'data_initial_doe_size_lf': 32,
             'regression_seed': 0,
-            'regression_type': 'Sogpr',
+            'regression_type': 'MultitaskGPR',
             'regression_covar_base_name': 'MaternKernel',
             # 'regression_noise_fix': False,
-            'regression_gp_initialization': 1,
+            'regression_gp_initialization': 0,
             'optimization_trial': 0,
             'optimization_lf_cost': 0.15,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
@@ -477,9 +477,9 @@ if __name__ == "__main__":
             'optimization_regression_bma': False,
             'optimization_iterations': 10,
             'optimization_budget': 10,
-            'optimization_input_distance_threshold_lf': 'no_threshold',
+            'optimization_input_distance_threshold_lf': .15,
             'optimization_input_distance_threshold_end_lf': 'fixed_threshold',
-            'optimization_input_distance_threshold': 'no_threshold',
+            'optimization_input_distance_threshold': .25,
             'optimization_input_distance_threshold_end': 'adaptive_threshold',
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
