@@ -25,7 +25,7 @@ __status__ = 'Stable'
 # =============================================================================
 
 
-def gp_metrics(scaler, exact_y, observed_pred=None, mean=None,):
+def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None,):
     """Method to calculate error metrics and scores regarding GPR results.
 
     Args:
@@ -40,11 +40,11 @@ def gp_metrics(scaler, exact_y, observed_pred=None, mean=None,):
 
     # Build the predictive mean array
     if observed_pred is not None:
-        # pred_mean = scaler.inverse_transform(
-        #     observed_pred.mean.detach().numpy()[:, None]
-        # ).flatten()
-        pred_mean = observed_pred.mean.detach().numpy()
-        exact_y = scaler.transform(exact_y.copy()[:, None]).flatten()
+        if scaler is None:
+            pred_mean = observed_pred.mean.detach().numpy()
+        else:
+            pred_mean = observed_pred.mean.detach().numpy()
+            exact_y = scaler.transform(exact_y.copy()[:, None]).flatten()
     else:
         pred_mean = scaler.inverse_transform(mean[:, None]).flatten()
 
