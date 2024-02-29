@@ -40,7 +40,8 @@ def main(config):
 
         df_input_filter3 = df_input_filter2.drop(
             df_input_filter2.loc[
-                (df_input_filter2.input.regression_type == "MultitaskGPR") &
+                ((df_input_filter2.input.regression_type == "MultitaskGPR") |
+                 (df_input_filter2.input.regression_type == "Cokgj")) &
                 ((df_input_filter2.input.data_aug_coeff == "1.0") | (
                     df_input_filter2.input.optimization_lf_cost == "1.0"))
             ].index
@@ -48,8 +49,7 @@ def main(config):
 
         df_input_filter4 = df_input_filter3.drop(
             df_input_filter3.loc[
-                ((df_input_filter3.input.optimization_acquisition_type == "adaptive") |
-                 (df_input_filter3.input.optimization_input_adaptive == "True")) &
+                (df_input_filter3.input.optimization_acquisition_type == "adaptive") &
                 (df_input_filter3.input.optimization_hyperparameter_selection == "fixed")
             ].index
         ).reset_index(drop=True)
@@ -63,7 +63,7 @@ def main(config):
 
         data.add(data=df_input_filter5)
 
-        # # Save input data
+        # Save input data
         input_data = data.get_input_data()
         input_data.to_csv('input.csv')
 

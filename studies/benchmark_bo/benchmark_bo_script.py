@@ -35,9 +35,11 @@ def benchmark_bo_function(
 
     # Regression-related
     # design
+    regression_seed = design.get('regression_seed')
     regression_type = design.get('regression_type')
     regression_covar_base_name = design.get('regression_covar_base_name')
-    regression_noise_fix = design.get('regression_noise_fix')
+    # regression_noise_fix = design.get('regression_noise_fix')
+    regression_gp_initialization = design.get('regression_gp_initialization')
 
     # meta
     regression_training_iter = 150
@@ -122,19 +124,19 @@ def benchmark_bo_function(
         # To be implemented accordingly
         data_parameter_domain = f3dasm.make_nd_continuous_domain(
             bounds=...,
-            dimensionality=data_dimensionality,
+            dimensionality=...,
         )
 
     # Regression-related
     # derivative
+    torch.manual_seed(seed=regression_seed)
+
     regression_parameters_class = getattr(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
     regressor_class = getattr(mfb.machinelearning.gpr, regression_type)
 
     if regression_type in ["Cokgj", "Cokgd"]:
-        if regression_type == "Cokgj":
-            regression_noise_fix = 0
         # Note: no fidelity mixture
         regression_mean = torch.nn.ModuleList([
             regression_mean_base_class(),
@@ -221,7 +223,7 @@ def benchmark_bo_function(
         likelihood=regression_likelihood_class(),
         kernel=regression_covar,
         mean=regression_mean,
-        noise_fix=regression_noise_fix,
+        # noise_fix=regression_noise_fix,
         opt_algo=regression_opt_class,
         opt_algo_kwargs=regression_opt_kwargs,
         training_iter=regression_training_iter,
@@ -256,7 +258,6 @@ def benchmark_bo_function(
         else:
             # To be implemented accordingly
             fidelity_function = ...
-            pass
 
         fidelity_functions.append(fidelity_function)
 
@@ -286,10 +287,9 @@ def benchmark_bo_function(
             optimization_fidelity_initial_does.append(samples)
     else:
         # To be implemented accordingly
-        data_initial_doe_size_lf
-        data_initial_doe_size_hf
+        data_initial_doe_size_lf = ...
+        data_initial_doe_size_hf = ...
         optimization_fidelity_initial_does = ...
-        pass
 
     if regression_type == "Sogpr":
         optimization_initial_doe = optimization_fidelity_initial_does[1]
@@ -368,6 +368,7 @@ def benchmark_bo_function(
             input_distance_threshold=optimization_input_distance_threshold,
             input_distance_threshold_end=optimization_input_distance_threshold_end,
             save_r2=save_r2,
+            gp_initialization=regression_gp_initialization,
         )
     else:
         optimization_parameters = optimization_parameters_class(
@@ -383,6 +384,7 @@ def benchmark_bo_function(
             input_distance_threshold_end_lf=optimization_input_distance_threshold_end_lf,
             input_distance_threshold_end=optimization_input_distance_threshold_end,
             save_r2=save_r2,
+            gp_initialization=regression_gp_initialization,
         )
 
     #######################
@@ -407,6 +409,7 @@ def benchmark_bo_function(
         function=optimization_function,
         iterations=optimization_iterations,
         samples=optimization_initial_doe,
+        samples_bounds=data_bounds,
         budget=optimization_budget,
         jobnumber=design.job_number,
     )
@@ -441,26 +444,28 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 3,
-            'data_fun_name': 'Sphere',
+            'data_dimensionality': 2,
+            'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
-            'data_aug_coeff': 0.9,
-            'data_initial_doe_size_hf': 4,
-            'data_initial_doe_size_lf': 50,
-            'regression_type': 'MultitaskGPR',
-            'regression_covar_base_name': 'RBFKernel',
-            'regression_noise_fix': True,
+            'data_aug_coeff': 0.95,
+            'data_initial_doe_size_hf': 16,
+            'data_initial_doe_size_lf': 32,
+            'regression_seed': 0,
+            'regression_type': 'Sogpr',
+            'regression_covar_base_name': 'MaternKernel',
+            # 'regression_noise_fix': False,
+            'regression_gp_initialization': 1,
             'optimization_trial': 0,
-            'optimization_lf_cost': 0.5,
+            'optimization_lf_cost': 0.15,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'ThompsonSampling',
-            # 'optimization_acquisition_type': 'LogExpectedImprovement',
+            'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'VFUpperConfidenceBound',
-            'optimization_acquisition_type': 'VFLogExpectedImprovement',
+            # 'optimization_acquisition_type': 'VFLogExpectedImprovement',
             # 'optimization_acquisition_type': 'VFLogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
@@ -473,9 +478,9 @@ if __name__ == "__main__":
             'optimization_iterations': 10,
             'optimization_budget': 10,
             'optimization_input_distance_threshold_lf': 'no_threshold',
-            'optimization_input_distance_threshold': 'no_threshold',
             'optimization_input_distance_threshold_end_lf': 'fixed_threshold',
-            'optimization_input_distance_threshold_end': 'fixed_threshold',
+            'optimization_input_distance_threshold': 'no_threshold',
+            'optimization_input_distance_threshold_end': 'adaptive_threshold',
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
         },
