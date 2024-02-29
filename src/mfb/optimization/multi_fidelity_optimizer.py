@@ -260,8 +260,17 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         else:
             if self.parameter.input_distance_threshold == 'no_threshold':
                 self.parameter.input_distance_threshold = np.inf
+            else:
+                self.parameter.input_distance_threshold = float(
+                    self.parameter.input_distance_threshold
+                )
+
             if self.parameter.input_distance_threshold_lf == 'no_threshold':
                 self.parameter.input_distance_threshold_lf = np.inf
+            else:
+                self.parameter.input_distance_threshold_lf = float(
+                    self.parameter.input_distance_threshold_lf
+                )
 
             exploitation_scores = []
             new_x_candidates = []
@@ -321,6 +330,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
                 threshold = self.parameter.input_distance_threshold
             else:
+                self.parameter.input_distance_threshold_end = float(
+                    self.parameter.input_distance_threshold_end
+                )
                 threshold = iteration / self.parameter.iterations * \
                     self.parameter.input_distance_threshold_end + \
                     (1 - iteration / self.parameter.iterations) * \
@@ -329,6 +341,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_end_lf in ['fixed_threshold', 'adaptive_threshold']:
                 threshold_lf = self.parameter.input_distance_threshold_lf
             else:
+                self.parameter.input_distance_threshold_end_lf = float(
+                    self.parameter.input_distance_threshold_end_lf
+                )
                 threshold_lf = iteration / self.parameter.iterations * \
                     self.parameter.input_distance_threshold_end_lf + \
                     (1 - iteration / self.parameter.iterations) * \

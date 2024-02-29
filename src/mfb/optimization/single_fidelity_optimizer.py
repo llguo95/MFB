@@ -207,6 +207,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
         else:
+            if self.parameter.input_distance_threshold != 'no_threshold':
+                self.parameter.input_distance_threshold = float(
+                    self.parameter.input_distance_threshold
+                )
 
             exploitation_scores = []
             new_x_candidates = []
@@ -261,6 +265,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
                 threshold = self.parameter.input_distance_threshold
             else:
+                self.parameter.input_distance_threshold_end = float(
+                    self.parameter.input_distance_threshold_end
+                )
                 threshold = iteration / self.parameter.iterations * \
                     self.parameter.input_distance_threshold_end + \
                     (1 - iteration / self.parameter.iterations) * \
