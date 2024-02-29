@@ -375,6 +375,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         # Initialize Gaussian process
         if len(self.train_data) == self.n_check and self.parameter.gp_initialization:
+            logging.info('job %d: initializing GP (total of %d training data points).' % (
+                jobnumber, self.n_check))
             self.n_check = int(self.n_check * 1.5)
             _, state_dict = dataset_to_informed_surrogate(
                 regression_type='Sogpr',

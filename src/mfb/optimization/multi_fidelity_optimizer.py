@@ -465,6 +465,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         # Initialize Gaussian process
         if int(np.sum([len(fidelity_data) for fidelity_data in self.train_data])) == self.n_check and self.parameter.gp_initialization:
+            logging.info('job %d: initializing GP (total of %d training data points).' % (
+                jobnumber, self.n_check))
             self.n_check = int(self.n_check * 1.5)
             _, state_dict = dataset_to_informed_surrogate(
                 regression_type=self.parameter.regressor.__name__,
