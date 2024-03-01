@@ -34,7 +34,8 @@ def main(config):
             df_input.loc[
                 (df_input.input.regression_type == "Sogpr") &
                 ((df_input.input.data_aug_coeff != "1.0") |
-                 (df_input.input.optimization_lf_cost != "1.0"))
+                 (df_input.input.optimization_lf_cost != "1.0") |
+                 (df_input.input.optimization_input_distance_threshold_lf != "no_threshold"))
             ].index
         ).reset_index(drop=True)
 
@@ -61,7 +62,15 @@ def main(config):
             ].index
         ).reset_index(drop=True)
 
-        data.add(data=df_input_filter5)
+        df_input_filter6 = df_input_filter5.drop(
+            df_input_filter5.loc[
+                ((df_input_filter5.input.optimization_input_distance_threshold != "no_threshold") |
+                 (df_input_filter5.input.optimization_input_distance_threshold_lf != "no_threshold")) &
+                (df_input_filter5.input.optimization_hyperparameter_selection == "fixed")
+            ].index
+        ).reset_index(drop=True)
+
+        data.add(data=df_input_filter6)
 
         # Save input data
         input_data = data.get_input_data()

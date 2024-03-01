@@ -90,7 +90,7 @@ regression_seed_categories : [
 
 regression_type_categories: [
   "Sogpr",
-  "Cokgj",
+  # "Cokgj",
   "MultitaskGPR",
   # "Cokgd",
 ]
@@ -140,10 +140,12 @@ optimization_acquisition_beta_categories: [
 ]
 
 optimization_iterations_categories: [
+  # "30",
   "750",
 ]
 
 optimization_budget_categories: [
+  # "10"
   # "150",
   "200",
   # "350",
