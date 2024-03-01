@@ -8,16 +8,27 @@ import pandas as pd
 import os
 import torch
 import sys
-sys.path.insert(0, os.path.abspath('/home/leoguo/GitHub/MFB/studies/spinodal/doe'))  # NOQA
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent / 'doe'))  # NOQA
 from spinodal_script import spinodal_objective  # NOQA
 
 
 def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobid):
 
+    # data_initial_doe = pd.read_csv(
+    #     "/home/leoguo/GitHub/MFB/studies/spinodal/opt/initial_doe_data_res_mf.csv",
+    #     header=[0, 1], index_col=0
+    # )
+
     data_initial_doe = pd.read_csv(
-        "/home/leoguo/GitHub/MFB/studies/spinodal/opt/initial_doe_data_res_mf.csv",
+        str(Path(__file__).parent / 'data_combined.csv'),
         header=[0, 1], index_col=0
     )
+
+    # data_path = [
+    #     Path(__file__).parent / 'data_lf',
+    #     Path(__file__).parent / 'data_hf',
+    # ]
 
     # design
     regression_type = design.get('regression_type')
@@ -29,10 +40,17 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
     data_fidelity_parameter_name = hyperparameters.data.fidelity_parameter_name
     data_low_fidelity_parameter = hyperparameters.data.low_fidelity_parameter
     data_high_fidelity_parameter = hyperparameters.data.high_fidelity_parameter
+    regression_seed = hyperparameters.regression.seed
+    regression_gp_initialization = hyperparameters.regression.gp_initialization
     optimization_objective_name = hyperparameters.optimization.objective_name
     optimization_lf_cost = hyperparameters.optimization.lf_cost
     optimization_iterations = hyperparameters.optimization.iterations
     optimization_budget = hyperparameters.optimization.budget
+    optimization_hyperparameter_selection = hyperparameters.optimization.hyperparameter_selection
+    optimization_input_distance_threshold = hyperparameters.optimization.input_distance_threshold
+    optimization_input_distance_threshold_end = hyperparameters.optimization.input_distance_threshold_end
+    optimization_input_distance_threshold_lf = hyperparameters.optimization.input_distance_threshold_lf
+    optimization_input_distance_threshold_end_lf = hyperparameters.optimization.input_distance_threshold_end_lf
 
     result = spinodal_opt(
         data_initial_doe=data_initial_doe,
@@ -40,13 +58,20 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
         data_fidelity_parameter_name=data_fidelity_parameter_name,
         data_low_fidelity_parameter=data_low_fidelity_parameter,
         data_high_fidelity_parameter=data_high_fidelity_parameter,
+        regression_seed=regression_seed,
         regression_type=regression_type,
         regression_covar_base_name=regression_covar_base_name,
+        regression_gp_initialization=regression_gp_initialization,
         optimization_acquisition_type=optimization_acquisition_type,
         optimization_lf_cost=optimization_lf_cost,
         optimization_iterations=optimization_iterations,
         optimization_budget=optimization_budget,
         optimization_objective_name=optimization_objective_name,
+        optimization_hyperparameter_selection=optimization_hyperparameter_selection,
+        optimization_input_distance_threshold=optimization_input_distance_threshold,
+        optimization_input_distance_threshold_end=optimization_input_distance_threshold_end,
+        optimization_input_distance_threshold_lf=optimization_input_distance_threshold_lf,
+        optimization_input_distance_threshold_end_lf=optimization_input_distance_threshold_end_lf,
         jobnumber=design.job_number,
         pbs_jobid=pbs_jobid,
     )
@@ -73,13 +98,20 @@ def spinodal_opt(
         data_fidelity_parameter_name,
         data_low_fidelity_parameter,
         data_high_fidelity_parameter,
+        regression_seed,
         regression_type,
         regression_covar_base_name,
+        regression_gp_initialization,
         optimization_acquisition_type,
         optimization_lf_cost,
         optimization_iterations,
         optimization_budget,
         optimization_objective_name,
+        optimization_hyperparameter_selection,
+        optimization_input_distance_threshold,
+        optimization_input_distance_threshold_end,
+        optimization_input_distance_threshold_lf,
+        optimization_input_distance_threshold_end_lf,
         jobnumber,
         pbs_jobid,
 ):
@@ -87,6 +119,10 @@ def spinodal_opt(
     #######################
     # Parameters: level 1 #
     #######################
+
+    # Data-related
+    # meta
+    save_r2 = 1
 
     # Regression-related
     # meta
@@ -116,6 +152,8 @@ def spinodal_opt(
 
     # Regression-related
     # derivative
+    torch.manual_seed(seed=regression_seed)
+
     regression_parameters_class = getattr(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
@@ -157,6 +195,9 @@ def spinodal_opt(
     if regression_type == "Sogpr":
         optimization_iterations = optimization_budget
         optimization_budget = None
+
+        if optimization_acquisition_type == 'adaptive':
+            optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
 
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
@@ -237,10 +278,6 @@ def spinodal_opt(
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
         ].drop([data_fidelity_parameter_name, 'scale_factor', 'time_max', 'time_step'], axis=1).values
 
-        # # Scale the input data
-        # lower, upper = bounds.T
-        # input_arr = (input_arr - lower) / (upper - lower)
-
         samples_fidelity.add_numpy_arrays(input_arr, output_arr)
         optimization_fidelity_initial_does.append(samples_fidelity)
 
@@ -255,12 +292,34 @@ def spinodal_opt(
 
     # Optimization-related
     # derivative
-    optimization_parameters = optimization_parameters_class(
-        regressor=regressor_class,
-        acquisition=optimization_acquisition_class,
-        regressor_hyperparameters=regression_parameters,
-        acquisition_hyperparameters=optimization_acquisition_parameters,
-    )
+    if regression_type == 'Sogpr':
+        optimization_parameters = optimization_parameters_class(
+            regressor=regressor_class,
+            acquisition=optimization_acquisition_class,
+            regressor_hyperparameters=regression_parameters,
+            acquisition_hyperparameters=optimization_acquisition_parameters,
+            hyperparameter_selection=optimization_hyperparameter_selection,
+            # bma=optimization_regression_bma,
+            input_distance_threshold=optimization_input_distance_threshold,
+            input_distance_threshold_end=optimization_input_distance_threshold_end,
+            save_r2=save_r2,
+            gp_initialization=regression_gp_initialization,
+        )
+    else:
+        optimization_parameters = optimization_parameters_class(
+            regressor=regressor_class,
+            acquisition=optimization_acquisition_class,
+            regressor_hyperparameters=regression_parameters,
+            acquisition_hyperparameters=optimization_acquisition_parameters,
+            hyperparameter_selection=optimization_hyperparameter_selection,
+            # bma=optimization_regression_bma,
+            input_distance_threshold_lf=optimization_input_distance_threshold_lf,
+            input_distance_threshold=optimization_input_distance_threshold,
+            input_distance_threshold_end_lf=optimization_input_distance_threshold_end_lf,
+            input_distance_threshold_end=optimization_input_distance_threshold_end,
+            save_r2=save_r2,
+            gp_initialization=regression_gp_initialization,
+        )
 
     #######################
     # Parameters: level 6 #
@@ -282,6 +341,7 @@ def spinodal_opt(
         function=optimization_function,
         iterations=optimization_iterations,
         samples=optimization_initial_doe,
+        samples_bounds=fidelity_function.scale_bounds,
         budget=optimization_budget,
         jobnumber=jobnumber,
     )
@@ -349,17 +409,5 @@ class SpinodalFunction(f3dasm.Function):
                 input_x_scaled = np.random.rand(*input_x.shape)
                 input_x = self.scale_bounds[:, 0] + input_x_scaled * \
                     (self.scale_bounds[:, 1] - self.scale_bounds[:, 0])
-
-            # df = pd.read_csv(
-            #     "/home/leoguo/GitHub/MFB/studies/spinodal/spinodal_doe_data.csv",
-            #     header=[0, 1], index_col=0
-            # )
-
-            # Objective = np.sqrt(
-            #     np.square(output[1] / df.output.EA.mean()) +
-            #     np.square(df.output.Peak_Force.mean() / output[2])
-            # )
-
-            # df.loc[len(df)] = [input_x, output, Objective]
 
         return np.array([Objective])[:, None]

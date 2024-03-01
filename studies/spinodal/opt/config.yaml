@@ -6,8 +6,8 @@ design:
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        # "Sogpr",
-        "MultitaskGPR",
+        "Sogpr",
+        # "MultitaskGPR",
         ]
     regression_covar_base_name:
       _target_: f3dasm.CategoricalParameter
@@ -20,8 +20,9 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: [
         # "ProbabilityOfImprovement", # LogPI
-        "ExpectedImprovement", # LogEI
+        # "ExpectedImprovement", # LogEI
         # "UpperConfidenceBound",
+        "adaptive",
         ]
   output_space:
     Ro_rec:
@@ -39,11 +40,22 @@ hyperparameters:
     low_fidelity_parameter: 20
     high_fidelity_parameter: 30
     dimensionality: 4
+  regression:
+    seed: 0
+    gp_initialization: False
   optimization:
     objective_name: "EA"
     lf_cost: 0.16
     iterations: 1
     budget: 1
+    # hyperparameter_selection: "fixed"
+    hyperparameter_selection: "multinomial"
+    # input_distance_threshold: "no_threshold"
+    input_distance_threshold: 0.25
+    input_distance_threshold_end: "adaptive_threshold"
+    # input_distance_threshold_lf: "no_threshold"
+    input_distance_threshold_lf: 0.15
+    input_distance_threshold_end_lf: "fixed_threshold"
 
 hpc:
   jobid: 0
