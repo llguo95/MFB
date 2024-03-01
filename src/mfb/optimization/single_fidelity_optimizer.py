@@ -283,31 +283,28 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
             # Accept acquisition candidates based on exploitation scores and threshold
-            accepted_indices = np.array(
+            accepted_indices_bool = np.array(
                 exploitation_scores) < threshold
+            accepted_indices = np.arange(len(accepted_indices_bool))[
+                accepted_indices_bool]
 
-            accepted_candidates = np.array(new_x_candidates)[accepted_indices]
-            accepted_acquisition_classes = np.array(
-                acquisition_classes)[accepted_indices]
-
-            if len(accepted_candidates) != 0:
+            if len(accepted_indices) != 0:
                 # Select candidate randomly from accepted candidates
                 if self.parameter.hyperparameter_selection == 'multinomial':
-                    accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
-                        self.parameter.acq_probs[accepted_indices])
+                    accepted_probs = accepted_indices_bool * self.parameter.acq_probs / \
+                        np.sum(accepted_indices_bool *
+                               self.parameter.acq_probs)
                     new_x_index = np.random.multinomial(
                         1, accepted_probs).argmax()
                 elif self.parameter.hyperparameter_selection == 'random':
-                    new_x_index = np.random.choice(
-                        range(len(accepted_candidates))
-                    )
+                    new_x_index = np.random.choice(accepted_indices)
                 self.save_hyperparameter_progress(
-                    acquisition_name=accepted_acquisition_classes[new_x_index].__name__,
+                    acquisition_name=acquisition_classes[new_x_index].__name__,
                     jobnumber=jobnumber,
                     threshold=threshold,
                     threshold_met=True,
                 )
-                new_x = accepted_candidates[new_x_index]
+                new_x = new_x_candidates[new_x_index]
 
                 if self.parameter.input_distance_threshold_end == 'adaptive_threshold':
                     threshold -= .05

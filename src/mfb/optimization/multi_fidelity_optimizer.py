@@ -326,6 +326,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 exploitation_score = np.log10(dist_median / new_min)
 
                 exploitation_scores.append((fid, exploitation_score))
+            exploitation_scores_array = np.array(exploitation_scores)
 
             if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
                 threshold = self.parameter.input_distance_threshold
@@ -359,39 +360,30 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
             # Accept acquisition candidates based on exploitation scores and threshold
-            accepted_indices = (
-                np.array(exploitation_scores)[:, 1] < threshold
-            ) + (
-                np.array(exploitation_scores)[:, 0] < threshold_lf
-            )
+            accepted_indices_bool = (exploitation_scores_array[:, 0] == 0.) * (exploitation_scores_array[:, 1] < threshold_lf) + (
+                exploitation_scores_array[:, 0] == 1.) * (exploitation_scores_array[:, 1] < threshold)
+            accepted_indices = np.arange(len(accepted_indices_bool))[
+                accepted_indices_bool]
 
-            accepted_candidates = np.array(new_x_candidates)[
-                accepted_indices]
-            accepted_acquisition_classes = np.array(
-                acquisition_classes)[accepted_indices]
-
-            if len(accepted_candidates) != 0:
+            if len(accepted_indices) != 0:
                 # Select candidate randomly from accepted candidates
                 if self.parameter.hyperparameter_selection == 'multinomial':
-                    accepted_probs = self.parameter.acq_probs[accepted_indices] / np.sum(
-                        self.parameter.acq_probs[accepted_indices])
+                    accepted_probs = accepted_indices_bool * self.parameter.acq_probs / \
+                        np.sum(accepted_indices_bool *
+                               self.parameter.acq_probs)
                     new_x_index = np.random.multinomial(
                         1, accepted_probs).argmax()
                 elif self.parameter.hyperparameter_selection == 'random':
-                    new_x_index = np.random.choice(
-                        range(len(accepted_candidates))
-                    )
+                    new_x_index = np.random.choice(accepted_indices)
                 fid = exploitation_scores[new_x_index][0]
                 self.save_hyperparameter_progress(
-                    acquisition_name=accepted_acquisition_classes[new_x_index].__name__,
+                    acquisition_name=acquisition_classes[new_x_index].__name__,
                     fid=fid,
                     jobnumber=jobnumber,
                     threshold=[threshold_lf, threshold][fid],
-                    # threshold=threshold,
                     threshold_met=True,
-                    # threshold_met=['NA', True][fid],
                 )
-                new_x = accepted_candidates[new_x_index]
+                new_x = new_x_candidates[new_x_index]
 
                 if fid == 0 and self.parameter.input_distance_threshold_end_lf == 'adaptive_threshold':
                     threshold_lf -= .05
@@ -420,9 +412,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     fid=exploitation_scores[new_x_index][0],
                     jobnumber=jobnumber,
                     threshold=[threshold_lf, threshold][fid],
-                    # threshold=threshold,
                     threshold_met=False,
-                    # threshold_met=['NA', False][fid],
                 )
                 new_x = new_x_candidates[new_x_index]
 
