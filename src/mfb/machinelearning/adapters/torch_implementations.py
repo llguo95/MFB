@@ -5,6 +5,7 @@
 # =============================================================================
 
 # Standard
+import copy
 from dataclasses import dataclass
 from typing import Any, List
 
@@ -153,6 +154,7 @@ class TorchGPRegressor(Regressor):
         self,
         fix_name_value_list: list = [],
         state_dict: Any = None,
+        mll_restarts: int = 1,
     ) -> Surrogate:
         """Trains the PyTorch Gaussian process.
 
@@ -161,6 +163,7 @@ class TorchGPRegressor(Regressor):
         """
         model = self.surrogate.model
 
+        # Make model parameter fixtures
         for name, _, _ in model.named_parameters_and_constraints():
             for fix_name, fix_value in fix_name_value_list:
                 if fix_name == 'noise':
@@ -201,101 +204,104 @@ class TorchGPRegressor(Regressor):
                         )
                     )
 
-        if state_dict is not None:
-            model.load_state_dict(state_dict)
-        else:
-            model.likelihood.raw_noise = torch.nn.init.normal_(
-                torch.zeros(1)
-            )
+        best_loss = torch.inf
+        new_state_dict = copy.deepcopy(model.state_dict())
 
-            if hasattr(model, 'covar_module'):
-                model.covar_module.base_kernel.raw_lengthscale = torch.nn.Parameter(
-                    torch.nn.init.normal_(
-                        torch.zeros(1, 1)
-                    )
-                )
-                model.covar_module.raw_outputscale = torch.nn.Parameter(
-                    torch.nn.init.normal_(
-                        torch.tensor(0.)
-                    )
-                )
+        for _ in range(mll_restarts):
+
+            if state_dict is not None:
+                model.load_state_dict(state_dict)
             else:
-                for k in range(2):
-                    model.covar_module_list[k].base_kernel.raw_lengthscale = torch.nn.Parameter(
+                model.likelihood.raw_noise = torch.nn.init.normal_(
+                    torch.zeros(1)
+                )
+
+                if hasattr(model, 'covar_module'):
+                    model.covar_module.base_kernel.raw_lengthscale = torch.nn.Parameter(
                         torch.nn.init.normal_(
                             torch.zeros(1, 1)
                         )
                     )
-                    model.covar_module_list[k].raw_outputscale = torch.nn.Parameter(
+                    model.covar_module.raw_outputscale = torch.nn.Parameter(
                         torch.nn.init.normal_(
                             torch.tensor(0.)
                         )
                     )
-
-        # Get into training mode to find optimal model hyperparameters
-        model.train()
-        model.likelihood.train()
-
-        # Use the adam optimizer
-        optimizer = self.parameter.opt_algo(
-            model.parameters(
-            ), **self.parameter.opt_algo_kwargs
-        )
-
-        # Loss for GPs - the marginal log likelihood
-        mll = gpytorch.mlls.ExactMarginalLogLikelihood(
-            model.likelihood, model)
-
-        best_loss = torch.inf
-        best_params = None
-
-        for i in range(self.parameter.training_iter):
-            # Zero gradients from previous iteration
-            optimizer.zero_grad()
-            # Output from model
-            output = model.forward(self.train_x)
-            # Calculate loss and backprop gradients
-            if type(self.train_y) is list:
-                train_y = torch.cat(self.train_y)
-            else:
-                train_y = self.train_y.clone()
-            loss = -mll(output, train_y)
-            if loss < best_loss:
-                best_params = model.parameters()
-                best_loss = loss
-            loss.backward()
-            if self.parameter.verbose_training:
-                # Print training info
-                print()
-                print('Optimizing likelhood: iteration %d/%d' %
-                      (i + 1, self.parameter.training_iter))
-                print('noise (total)        = %f' %
-                      model.likelihood.noise.item())
-                if hasattr(model, 'noise'):
-                    for k in range(2):
-                        print('noise (fid %d)        = %f' %
-                              (k, model.noise[k].item()))
-                if hasattr(model, 'rho'):
-                    print('rho                  = %f' % model.rho.item())
-                if hasattr(model, 'task_covar_module'):
-                    print('covariance factor    = %s' %
-                          model.task_covar_module.covar_factor.tolist())
-                    print('inner variance       = %s' %
-                          model.task_covar_module.var.tolist())
-                if hasattr(model, 'covar_module'):
-                    print('length scale         = %f' %
-                          model.covar_module.base_kernel.lengthscale.item())
-                    print('output scale         = %f' %
-                          model.covar_module.outputscale.item())
                 else:
                     for k in range(2):
-                        print('length scale (fid %d) = %f' % (k,
-                                                              model.covar_module_list[k].base_kernel.lengthscale.item()))
-                        print('output scale (fid %d) = %f' % (k,
-                                                              model.covar_module_list[k].outputscale.item()))
-                print("loss                 = %.3f" % loss.item())
-            optimizer.step()
+                        model.covar_module_list[k].base_kernel.raw_lengthscale = torch.nn.Parameter(
+                            torch.nn.init.normal_(
+                                torch.zeros(1, 1)
+                            )
+                        )
+                        model.covar_module_list[k].raw_outputscale = torch.nn.Parameter(
+                            torch.nn.init.normal_(
+                                torch.tensor(0.)
+                            )
+                        )
 
-        model.parameters = best_params
+            # Get into training mode to find optimal model hyperparameters
+            model.train()
+            model.likelihood.train()
+
+            # Construct optimizer
+            optimizer = self.parameter.opt_algo(
+                model.parameters(
+                ), **self.parameter.opt_algo_kwargs
+            )
+
+            # Loss for GPs - the marginal log likelihood
+            mll = gpytorch.mlls.ExactMarginalLogLikelihood(
+                model.likelihood, model)
+
+            for i in range(self.parameter.training_iter):
+                # Zero gradients from previous iteration
+                optimizer.zero_grad()
+                # Output from model
+                output = model.forward(self.train_x)
+                # Calculate loss and backprop gradients
+                if type(self.train_y) is list:
+                    train_y = torch.cat(self.train_y)
+                else:
+                    train_y = self.train_y.clone()
+                loss = -mll(output, train_y)
+                if loss < best_loss:
+                    best_loss = loss
+                    new_state_dict = copy.deepcopy(model.state_dict())
+
+                loss.backward()
+                if self.parameter.verbose_training:
+                    # Print training info
+                    print()
+                    print('Optimizing likelhood: iteration %d/%d' %
+                          (i + 1, self.parameter.training_iter))
+                    print('noise (total)        = %f' %
+                          model.likelihood.noise.item())
+                    if hasattr(model, 'noise'):
+                        for k in range(2):
+                            print('noise (fid %d)        = %f' %
+                                  (k, model.noise[k].item()))
+                    if hasattr(model, 'rho'):
+                        print('rho                  = %f' % model.rho.item())
+                    if hasattr(model, 'task_covar_module'):
+                        print('covariance factor    = %s' %
+                              model.task_covar_module.covar_factor.tolist())
+                        print('inner variance       = %s' %
+                              model.task_covar_module.var.tolist())
+                    if hasattr(model, 'covar_module'):
+                        print('length scale         = %f' %
+                              model.covar_module.base_kernel.lengthscale.item())
+                        print('output scale         = %f' %
+                              model.covar_module.outputscale.item())
+                    else:
+                        for k in range(2):
+                            print('length scale (fid %d) = %f' % (k,
+                                                                  model.covar_module_list[k].base_kernel.lengthscale.item()))
+                            print('output scale (fid %d) = %f' % (k,
+                                                                  model.covar_module_list[k].outputscale.item()))
+                    print("loss                 = %.3f" % loss.item())
+                optimizer.step()
+
+        model.load_state_dict(new_state_dict)
 
         return self.surrogate

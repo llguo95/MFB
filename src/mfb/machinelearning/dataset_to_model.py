@@ -39,7 +39,7 @@ def dataset_to_informed_surrogate(
         n_l: int = 128,
         n_splits: int = 5,
         state_dict_path: OrderedDict = None,
-        n_regression_seeds: int = 5,
+        mll_restarts: int = 5,
 ):
     r"""A heuristic pipeline to build an informed surrogate Gaussian process model with given data.
     Args:
@@ -53,6 +53,7 @@ def dataset_to_informed_surrogate(
         n_l: (optional) restricted number of low-fidelity data points.
         n_splits: (optional) value for k in k-fold R^2 cross validation.
         state_dict_path: (optional) .pth path at which the state dictionary is to be saved.
+        mll_restarts: (optional) number of random restarts of GP training for each fold in the cross-validation.
     Returns:
         [Saves state_dict or state_dict_best_case.]
         regression_covar_base_name: name of the suggested regression base covariance kernel function.
@@ -152,7 +153,7 @@ def dataset_to_informed_surrogate(
             regression_covar_base_name_best_case=regression_covar_base_name_best_case,
             fix_name_value_list_best_case=fix_name_value_list_best_case,
             state_dict_trial=state_dict_trial,
-            n_regression_seeds=1,
+            mll_restarts=1,
         )
 
         # Calculate R^2 median statistic and make decision based on this value
@@ -214,7 +215,7 @@ def dataset_to_informed_surrogate(
                     state_dict_best_case=state_dict_best_case,
                     regression_covar_base_name_best_case=regression_covar_base_name_best_case,
                     fix_name_value_list_best_case=fix_name_value_list_best_case,
-                    n_regression_seeds=n_regression_seeds,
+                    mll_restarts=mll_restarts,
                 )
 
                 # Calculate R^2 median statistic and make decision based on this value
@@ -382,7 +383,7 @@ def obtain_surrogate_statistics(
     regression_covar_base_name_best_case,
     fix_name_value_list_best_case,
     state_dict_trial=None,
-    n_regression_seeds=5,
+    mll_restarts=5,
 ):
     r"""Main method of obtaining k-fold cross-validated R^2 statistics for GP surrogate model training trials.
     Args:
@@ -398,7 +399,7 @@ def obtain_surrogate_statistics(
         regression_covar_base_name_best_case: the according covariance kernel name.
         fix_name_value_list_best_case: the according list of fixed names and values.
         state_dict_trial: (optional) state dictionary for GP training initialization. Defaults to None.
-        n_regression_seeds: (optional) number of random restarts of GP training for each fold in the cross-validation.
+        mll_restarts: (optional) number of random restarts of GP training for each fold in the cross-validation.
     Returns:
         r2_best_case: best updated *individual* R^2 score found so far.
         state_dict_best_case: the accordingly updated GP state dictionary.
@@ -429,117 +430,117 @@ def obtain_surrogate_statistics(
 
     # Loop over all validation folds and regression seeds to obtain individual R^2 scores and state dictionaries
     for fold, ((train_index_lf, test_index_lf), (train_index_hf, test_index_hf)) in enumerate(zip(*iterator)):
-        for regression_seed in range(n_regression_seeds):
-            # print('fold = %d, seed = %d' % (fold, regression_seed))
-            torch.manual_seed(seed=regression_seed)
+        # print('fold = %d, seed = %d' % (fold, regression_seed))
+        # torch.manual_seed(seed=regression_seed)
 
-            if regression_type == 'Sogpr':
-                regression_train_input = regression_input_data[train_index_hf]
-                regression_train_output = regression_output_data[train_index_hf]
+        if regression_type == 'Sogpr':
+            regression_train_input = regression_input_data[train_index_hf]
+            regression_train_output = regression_output_data[train_index_hf]
 
-                regression_test_input = regression_input_data[test_index_hf]
-                regression_test_output = regression_output_data[test_index_hf]
+            regression_test_input = regression_input_data[test_index_hf]
+            regression_test_output = regression_output_data[test_index_hf]
 
-                regression_train_data = f3dasm.ExperimentData(
+            regression_train_data = f3dasm.ExperimentData(
+                design=data_parameter_domain)
+            regression_train_data.add_numpy_arrays(
+                input=regression_train_input, output=regression_train_output
+            )
+        else:
+            regression_train_data = []
+            for fidelity, (fidelity_input_data, fidelity_output_data) in enumerate(zip(regression_input_data, regression_output_data)):
+                if fidelity == 0:
+                    train_index = train_index_lf
+                    test_index = test_index_lf
+                else:
+                    train_index = train_index_hf
+                    test_index = test_index_hf
+                regression_train_input = fidelity_input_data[train_index]
+                regression_train_output = fidelity_output_data[train_index]
+
+                regression_test_input = fidelity_input_data[test_index]
+                regression_test_output = fidelity_output_data[test_index]
+
+                fidelity_train_data = f3dasm.ExperimentData(
                     design=data_parameter_domain)
-                regression_train_data.add_numpy_arrays(
+                fidelity_train_data.add_numpy_arrays(
                     input=regression_train_input, output=regression_train_output
                 )
-            else:
-                regression_train_data = []
-                for fidelity, (fidelity_input_data, fidelity_output_data) in enumerate(zip(regression_input_data, regression_output_data)):
-                    if fidelity == 0:
-                        train_index = train_index_lf
-                        test_index = test_index_lf
-                    else:
-                        train_index = train_index_hf
-                        test_index = test_index_hf
-                    regression_train_input = fidelity_input_data[train_index]
-                    regression_train_output = fidelity_output_data[train_index]
+                regression_train_data.append(fidelity_train_data)
 
-                    regression_test_input = fidelity_input_data[test_index]
-                    regression_test_output = fidelity_output_data[test_index]
+        regression_covar_base_class = getattr(
+            gpytorch.kernels, regression_covar_base_name
+        )
 
-                    fidelity_train_data = f3dasm.ExperimentData(
-                        design=data_parameter_domain)
-                    fidelity_train_data.add_numpy_arrays(
-                        input=regression_train_input, output=regression_train_output
-                    )
-                    regression_train_data.append(fidelity_train_data)
-
-            regression_covar_base_class = getattr(
-                gpytorch.kernels, regression_covar_base_name
-            )
-
-            if regression_type in ["Cokgj", "Cokgd"]:
-                # Note: no fidelity mixture
-                regression_covar = torch.nn.ModuleList([
-                    gpytorch.kernels.ScaleKernel(
-                        regression_covar_base_class(
-                            ard_num_dims=1,
-                        )
-                    ),
-                    gpytorch.kernels.ScaleKernel(
-                        regression_covar_base_class(
-                            ard_num_dims=1,
-                        )
-                    ),
-                ])
-            else:
-                regression_covar = gpytorch.kernels.ScaleKernel(
+        if regression_type in ["Cokgj", "Cokgd"]:
+            # Note: no fidelity mixture
+            regression_covar = torch.nn.ModuleList([
+                gpytorch.kernels.ScaleKernel(
                     regression_covar_base_class(
                         ard_num_dims=1,
                     )
+                ),
+                gpytorch.kernels.ScaleKernel(
+                    regression_covar_base_class(
+                        ard_num_dims=1,
+                    )
+                ),
+            ])
+        else:
+            regression_covar = gpytorch.kernels.ScaleKernel(
+                regression_covar_base_class(
+                    ard_num_dims=1,
                 )
-
-            regression_parameters_class = getattr(
-                gpr, regression_type + '_Parameters'
-            )
-            regression_parameters = regression_parameters_class(
-                likelihood=gpytorch.likelihoods.GaussianLikelihood(),
-                kernel=regression_covar,
-                opt_algo_kwargs=dict(lr=0.1),
-                training_iter=150,
-                # verbose_training=True,
-            )
-            regression_class = getattr(gpr, regression_type)
-            regressor = regression_class(
-                train_data=regression_train_data,
-                design=data_parameter_domain,
-                parameter=regression_parameters,
             )
 
-            surrogate = regressor.train(
-                fix_name_value_list=fix_name_value_list,
-                state_dict=state_dict_trial,
-            )
+        regression_parameters_class = getattr(
+            gpr, regression_type + '_Parameters'
+        )
+        regression_parameters = regression_parameters_class(
+            likelihood=gpytorch.likelihoods.GaussianLikelihood(),
+            kernel=regression_covar,
+            opt_algo_kwargs=dict(lr=0.1),
+            training_iter=150,
+            # verbose_training=True,
+        )
+        regression_class = getattr(gpr, regression_type)
+        regressor = regression_class(
+            train_data=regression_train_data,
+            design=data_parameter_domain,
+            parameter=regression_parameters,
+        )
 
-            state_dict_list.append(surrogate.model.state_dict())
+        surrogate = regressor.train(
+            fix_name_value_list=fix_name_value_list,
+            state_dict=state_dict_trial,
+            mll_restarts=mll_restarts,
+        )
 
-            test_x = torch.tensor(regression_test_input).to(torch.float32)
-            if regression_type in ["Cokgj", "MultitaskGPR"]:
-                test_x = [torch.empty(
-                    0, regression_test_input.shape[-1]
-                ), test_x]
+        state_dict_list.append(surrogate.model.state_dict())
 
-            with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                observed_pred = surrogate.predict(test_x=test_x)
+        test_x = torch.tensor(regression_test_input).to(torch.float32)
+        if regression_type in ["Cokgj", "MultitaskGPR"]:
+            test_x = [torch.empty(
+                0, regression_test_input.shape[-1]
+            ), test_x]
 
-            df = gp_metrics(
-                exact_y=regression_test_output.flatten(),
-                observed_pred=observed_pred,
-            )
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            observed_pred = surrogate.predict(test_x=test_x)
 
-            # mse = df['2']['mean p-error']
-            r2 = df['2']['R^2_p']
-            if r2 > r2_best_case:
-                # Update overall best case scenario
-                r2_best_case = r2
-                state_dict_best_case = surrogate.model.state_dict()
-                regression_covar_base_name_best_case = regression_covar_base_name
-                fix_name_value_list_best_case = fix_name_value_list
-            # print(r2)
-            r2_list.append(r2)
+        df = gp_metrics(
+            exact_y=regression_test_output.flatten(),
+            observed_pred=observed_pred,
+        )
+
+        # mse = df['2']['mean p-error']
+        r2 = df['2']['R^2_p']
+        if r2 > r2_best_case:
+            # Update overall best case scenario
+            r2_best_case = r2
+            state_dict_best_case = surrogate.model.state_dict()
+            regression_covar_base_name_best_case = regression_covar_base_name
+            fix_name_value_list_best_case = fix_name_value_list
+        # print(r2)
+        r2_list.append(r2)
 
     return r2_best_case, state_dict_best_case, regression_covar_base_name_best_case, fix_name_value_list_best_case, r2_list, state_dict_list
 
@@ -574,7 +575,7 @@ if __name__ == "__main__":
         n_h=n_h,
         n_l=n_l,
         n_splits=n_splits,
-        n_regression_seeds=1,
+        mll_restarts=1,
     )
 
     # print(
