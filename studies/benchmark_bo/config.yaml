@@ -19,14 +19,14 @@ function_name_categories: [
   # "Ridge",
   # "RotatedHyperEllipsoid", # Convex
   # "Salomon",
-  "Schwefel",
+  # "Schwefel",
   # "Schwefel2_21", # Convex
   # "Schwefel2_22", # Convex
   # "Schwefel2_23", # Convex
   # "Shubert",
   # "ShubertN3",
   # "ShubertN4",
-  "Sphere", # Convex
+  # "Sphere", # Convex
   # "StyblinskiTang",
   # "Thevenot",
   # "XinSheYangN2",
@@ -42,7 +42,7 @@ dimensionality_categories: [
   "5",
 ]
 
-trial_categories: [
+data_seed_categories: [
   "0", 
   "1", 
   "2", 
@@ -62,12 +62,12 @@ aug_type_categories: [
 
 aug_coefficient_categories: [
   # "0.1",
-  "0.9",
+  # "0.9",
   "1.0",
 ]
 
 lf_cost_categories: [
-  "0.2",
+  # "0.2",
   # "0.7",
   "1.0"
 ]
@@ -91,7 +91,7 @@ regression_seed_categories : [
 regression_type_categories: [
   "Sogpr",
   # "Cokgj",
-  "MultitaskGPR",
+  # "MultitaskGPR",
   # "Cokgd",
 ]
 
@@ -102,14 +102,13 @@ regression_covar_base_name_categories: [
   # "adaptive", # not part of this experiment yet
 ]
 
-regression_noise_fix_categories : [
-  # "True",
-  "False",
-]
-
 regression_gp_initialization_categories : [
   "True",
   "False",
+]
+
+regression_mll_restarts_categories: [
+  "10",
 ]
 
 optimization_acquisition_type_categories: [
@@ -147,14 +146,10 @@ optimization_iterations_categories: [
 optimization_budget_categories: [
   # "10"
   # "150",
-  "200",
+  # "200",
   # "350",
+  "400",
 ]
-
-# optimization_input_adaptive_categories: [
-#   # "True",
-#   "False",
-# ]
 
 optimization_input_distance_threshold_categories: [
   "no_threshold",
@@ -169,7 +164,7 @@ optimization_input_distance_threshold_end_categories: [
 
 optimization_input_distance_threshold_lf_categories: [
   "no_threshold",
-  "0.15",
+  # "0.15",
 ]
 
 optimization_input_distance_threshold_end_lf_categories: [
@@ -191,7 +186,10 @@ optimization_acq_restarts_categories: [
 
 
 design:
-  input_space:   
+  input_space:
+    data_seed:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${data_seed_categories}
   
     data_dimensionality:
       _target_: f3dasm.CategoricalParameter
@@ -228,18 +226,10 @@ design:
     regression_covar_base_name:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_covar_base_name_categories}
-    
-    regression_noise_fix:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${regression_noise_fix_categories}
 
     regression_gp_initialization:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_gp_initialization_categories}
-
-    optimization_trial:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${trial_categories}
 
     optimization_lf_cost:
       _target_: f3dasm.CategoricalParameter
@@ -269,10 +259,6 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_budget_categories}
     
-    # optimization_input_adaptive:
-    #   _target_: f3dasm.CategoricalParameter
-    #   categories: ${optimization_input_adaptive_categories}
-
     optimization_input_distance_threshold:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_input_distance_threshold_categories}
