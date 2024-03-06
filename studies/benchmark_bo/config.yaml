@@ -231,6 +231,10 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_gp_initialization_categories}
 
+    regression_mll_restarts:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_mll_restarts_categories}
+
     optimization_lf_cost:
       _target_: f3dasm.CategoricalParameter
       categories: ${lf_cost_categories}
