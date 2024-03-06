@@ -53,7 +53,7 @@ class BayesianOptimizationTorch_Parameters(
     regressor_hyperparameters: Sogpr_Parameters = Sogpr_Parameters()
     acquisition_hyperparameters: Acquisition_Parameters = \
         Acquisition_Parameters()
-    n_init: int = 10
+    acq_opt_iterations: int = 100
     visualize_iteration: bool = False
     save_progress: bool = True
     hyperparameter_selection: str = "fixed"
@@ -198,6 +198,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 dimensionality=self.dimensionality,
                 optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                 acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
+                acq_opt_iterations=self.parameter.acq_opt_iterations,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -239,6 +240,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     dimensionality=self.dimensionality,
                     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                     acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
+                    acq_opt_iterations=self.parameter.acq_opt_iterations,
                 )
                 new_x_candidates.append(new_x)
 
@@ -378,17 +380,20 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         state_dict = None
 
         # Initialize Gaussian process
-        if len(self.train_data) == self.n_check and self.parameter.gp_initialization:
-            logging.info('job %d: initializing GP (total of %d training data points).' % (
-                jobnumber, self.n_check))
-            self.n_check = int(self.n_check * 1.5)
-            _, state_dict = dataset_to_informed_surrogate(
-                regression_type='Sogpr',
-                path=self.path,
-                data_bounds=samples_bounds,
-                n_regression_seeds=1,
-                n_splits=min(5, len(self.train_data) // 2)
-            )
+        if self.parameter.gp_initialization:
+            if len(self.train_data) == self.n_check:
+                logging.info('job %d: initializing GP (total of %d training data points).' % (
+                    jobnumber, self.n_check))
+                self.n_check = int(self.n_check * 1.5)
+                self.state_dict_path, state_dict = dataset_to_informed_surrogate(
+                    regression_type='Sogpr',
+                    path=self.path,
+                    data_bounds=samples_bounds,
+                    mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
+                    n_splits=min(5, len(self.train_data) // 2)
+                )
+            else:
+                state_dict = torch.load(self.state_dict_path)
             regression_covar_base_name = state_dict.pop(
                 'regression_covar_base_name'
             )
@@ -432,6 +437,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
         ))
 
+        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
+
         if self.parameter.bma:
             surrogate_list = []
             for kernel_class in [gpytorch.kernels.RBFKernel, gpytorch.kernels.MaternKernel, gpytorch.kernels.RQKernel]:
@@ -450,6 +457,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 surrogate = regressor.train(
                     fix_name_value_list=fix_name_value_list,
                     state_dict=state_dict,
+                    mll_restarts=mll_restarts
                 )
 
             surrogate_list.append(surrogate)
@@ -468,6 +476,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 surrogate = regressor.train(
                     fix_name_value_list=fix_name_value_list,
                     state_dict=state_dict,
+                    mll_restarts=mll_restarts,
                 )
             except:
                 # Build and train (standard) regressor

@@ -53,9 +53,8 @@ class MFBayesianOptimizationTorch_Parameters(
     regressor_hyperparameters: Any = Cokgj_Parameters()
     acquisition_hyperparameters: Acquisition_Parameters = \
         Acquisition_Parameters()
-    n_init: int = 10
+    acq_opt_iterations: int = 100
     visualize_iteration: bool = False
-    history_file_name: str = 'history'
     regressor_hyperparameters_sogpr: Any = Sogpr_Parameters(
         opt_algo_kwargs=dict(lr=0.1)
     )
@@ -137,17 +136,17 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             # Record entire (initial) history
             history_input = np.vstack(
                 [fidelity_data.get_input_data()
-                 for fidelity_data in self.train_data]
+                 for fidelity_data in self.data]
             )
 
             history_output = np.vstack(
                 [fidelity_data.get_output_data()
-                 for fidelity_data in self.train_data]
+                 for fidelity_data in self.data]
             )
 
             history_fid = np.hstack(
                 [fidelity * np.ones(len(fidelity_data))
-                 for fidelity, fidelity_data in enumerate(self.train_data)]
+                 for fidelity, fidelity_data in enumerate(self.data)]
             )[:, None]
 
             history_fid_input = np.hstack(
@@ -165,7 +164,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 updated_history = np.hstack(
                     (history_fid_input, history_output))
 
-            columns = self.train_data[0].data.data.columns
+            columns = self.data[0].data.data.columns
             new_columns = [('input', 'fidelity'), *columns]
 
             df = pd.DataFrame(
@@ -248,7 +247,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 multifidelity_acq_f=acquisition,
                 multifidelity_function=self.multifidelity_function,
                 dimensionality=self.dimensionality,
-                optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
+                optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
+                acq_opt_iterations=self.parameter.acq_opt_iterations,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -300,7 +300,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     multifidelity_acq_f=acquisition,
                     multifidelity_function=self.multifidelity_function,
                     dimensionality=self.dimensionality,
-                    optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
+                    optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
+                    acq_opt_iterations=self.parameter.acq_opt_iterations,
                 )
                 new_x_candidates.append(new_x)
 
@@ -472,20 +473,23 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         state_dict = None
 
         # Initialize Gaussian process
-        if int(np.sum([len(fidelity_data) for fidelity_data in self.train_data])) == self.n_check and self.parameter.gp_initialization:
-            logging.info('job %d: initializing GP (total of %d training data points).' % (
-                jobnumber, self.n_check))
-            self.n_check = int(self.n_check * 1.5)
-            _, state_dict = dataset_to_informed_surrogate(
-                regression_type=self.parameter.regressor.__name__,
-                path=self.path,
-                data_bounds=samples_bounds,
-                n_regression_seeds=1,
-                n_splits=[
-                    min(5, len(self.train_data[0]) // 2),
-                    min(5, len(self.train_data[1]) // 2)
-                ],
-            )
+        if self.parameter.gp_initialization:
+            if int(np.sum([len(fidelity_data) for fidelity_data in self.train_data])) == self.n_check:
+                logging.info('job %d: initializing GP (total of %d training data points).' % (
+                    jobnumber, self.n_check))
+                self.n_check = int(self.n_check * 1.5)
+                self.state_dict_path, state_dict = dataset_to_informed_surrogate(
+                    regression_type=self.parameter.regressor.__name__,
+                    path=self.path,
+                    data_bounds=samples_bounds,
+                    mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
+                    n_splits=[
+                        min(5, len(self.train_data[0]) // 2),
+                        min(5, len(self.train_data[1]) // 2)
+                    ],
+                )
+            else:
+                state_dict = torch.load(self.state_dict_path)
             regression_covar_base_name = state_dict.pop(
                 'regression_covar_base_name'
             )
@@ -549,16 +553,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             for fidelity in range(len(self.train_data))
         ]
 
-        # # Building training data object to train the regressor
-        # train_data = []
-        # for fidelity_data in self.data:
-        #     train_fidelity_data = f3dasm.ExperimentData(design=design)
-        #     train_fidelity_data.data.add(
-        #         data=fidelity_data.data.data.drop(
-        #             ('input', 'fidelity'), axis=1
-        #         ))
-        #     train_data.append(train_fidelity_data)
-
         # Building the multi-output GP regressor
         regressor = self.parameter.regressor(
             # train_data=train_data,
@@ -582,6 +576,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         else:
             surrogate_lf = None
 
+        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
+
         try:
             # Build and train regressor
             regressor = self.parameter.regressor(
@@ -593,6 +589,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             surrogate = regressor.train(
                 fix_name_value_list=fix_name_value_list,
                 state_dict=state_dict,
+                mll_restarts=mll_restarts,
             )
         except:
             # Build and train (standard) regressor
@@ -607,19 +604,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             surrogate = regressor.train()
 
         if self.parameter.save_r2:
-            # # ONLY use for synthetic (cheap) data
-
-            # sampler = SobolSequence_torch(design=self.data[0].design, seed=0)
-            # test_x_samples = sampler.get_samples(numsamples=512)
-            # test_x = torch.tensor(
-            #     test_x_samples.get_input_data().values).to(torch.float32)
-            # # observed_pred = surrogate.predict(test_x)
-            # observed_pred_hf = surrogate.predict(
-            #     [torch.tensor([]), test_x.clone()])
-
-            # exact_y = multifidelity_function.fidelity_functions[1](
-            #     test_x_samples.get_input_data().values)  # Expensive!
-
             test_x = torch.tensor(self.test_data[1].get_input_data().values)
             test_x = [torch.empty(0, self.dimensionality), test_x]
             observed_pred_hf = surrogate.predict(test_x=test_x)
@@ -678,22 +662,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             jobnumber=jobnumber,
             iteration=iteration,
         )
-
-        # acquisition = self.parameter.acquisition(
-        #     model=surrogate.model,
-        #     model_lf=model_lf,
-        #     vf_weights=vf_weights,
-        #     cr=cr,
-        #     **self.parameter.acquisition_hyperparameters.__dict__,
-        # )
-
-        # # Optimize the multi-fidelity acquisition and return new values
-        # new_x, cost, fid = optimize_multifidelity_acquisition(
-        #     multifidelity_acq_f=acquisition,
-        #     multifidelity_function=multifidelity_function,
-        #     dimensionality=self.dimensionality,
-        #     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type
-        # )
 
         # Undo normalization of the input training data
         self.inverse_scale_input(
@@ -827,20 +795,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         # Initialize cost
         cumulative_cost = 0
 
-        # # Record initial DoE
-        # history_data_values = np.vstack(
-        #     [fidelity_data.data.data.values for fidelity_data in self.data])
-
-        # kernel_weights = np.array([1] * 3)
-        # acq_weights = np.array([1] * 3)
-
-        # stagnation = [0., 0.]
-        # stagnation_penalty = [
-        #     self._calculate_penalty(fid=fid) for fid in [0, 1]]
-
-        # self.parameter.acquisition_hyperparameters.stagnation = stagnation
-        # self.parameter.acquisition_hyperparameters.penalty = stagnation_penalty
-
         if self.parameter.save_r2:
             n_splits = [
                 min(5, len(self.data[0]) // 2),
@@ -873,13 +827,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 self._update_selection()
 
-                # # Setting kernel and acquisition
-                # acq_index, kernel_index = self._set_bo_hyperparameters(
-                #     acq_weights, kernel_weights
-                # )
-
-                # Perform the update step
-                # x, y, cost, fid, surrogate, surrogate_lf, acquisition, scalers = self.update_step(
                 x, y, cost, fid, surrogate, surrogate_lf, scalers = self.update_step(
                     multifidelity_function=multifidelity_function,
                     jobnumber=jobnumber,
@@ -911,42 +858,10 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     logging.info(
                         'job %d: new optimum found (fid. = %d).' % (jobnumber, fid))
 
-                    # acq_weights[acq_index] += 1
-                    # kernel_weights[kernel_index] += 1
-
-                    # stagnation[fid] = 0
-                    # stagnation_penalty[fid] = self._calculate_penalty(fid=fid)
-
-                    # stagnation[1 - fid] += cost
-
-                    # print()
-                    # print('Better optimum found (fid = %d)!' % fid)
-                    # print('stagnation_penalty = %s' % str(stagnation_penalty))
-
-                    # self.parameter.acquisition_hyperparameters.stagnation = 0
-                    # self.parameter.acquisition_hyperparameters.penalty = self._calculate_penalty()
-
                     self._improvement_selection()
 
                 else:
                     self.parameter.acquisition_hyperparameters.stagnation += 1
-                    # for fid_val in [0, 1]:
-                    #     stagnation[fid_val] += cost
-                    # stagnation[fid] += cost
-
-                # self.parameter.acquisition_hyperparameters.stagnation = stagnation
-                # self.parameter.acquisition_hyperparameters.penalty = stagnation_penalty
-
-                # print('stagnation', stagnation)
-
-                # # Construct and save updated DoE history
-                # new_history_data_value = np.hstack(
-                #     (fid, x.flatten(), y.flatten()))
-                # history_data_values = np.vstack(
-                #     (history_data_values, new_history_data_value))
-                # history_df = pd.DataFrame(
-                #     columns=self.data[0].data.data.columns,
-                #     data=history_data_values)
 
                 try:
                     # jobnumber = multifidelity_function.fidelity_functions[0].jobnumber
@@ -975,12 +890,6 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         # Recommend a high-fidelity design parameter and objective value
         x_rec, y_rec = self.recommend(multifidelity_function)
-
-        # if self.parameter.hyperparameter_selection == "multinomial":
-        #     logging.info('job %d acquisition weights %s' %
-        #                  (jobnumber, str(acq_weights)))
-        #     logging.info('job %d kernel weights %s' %
-        #                  (jobnumber, str(kernel_weights)))
 
         end = time.time()
         logging.info('job %d optimization time = %.3f' %
@@ -1142,40 +1051,3 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         if self.parameter.hyperparameter_selection == "multinomial":
             self.parameter.acq_weights[self.parameter.acq_index] += 1
             self.parameter.kernel_weights[self.parameter.kernel_index] += 1
-
-    # def _set_bo_hyperparameters(self, acq_weights, kernel_weights):
-    #     kernels = [
-    #         gpytorch.kernels.RBFKernel,
-    #         gpytorch.kernels.MaternKernel,
-    #         gpytorch.kernels.RQKernel,
-    #     ]
-
-    #     acqs = [
-    #         VFExpectedImprovement,
-    #         VFProbabilityOfImprovement,
-    #         VFUpperConfidenceBound,
-    #     ]
-
-    #     acq_probs = acq_weights / np.sum(acq_weights)
-    #     acq_index = np.random.multinomial(1, acq_probs).argmax()
-
-    #     if self.parameter.hyperparameter_selection == "multinomial":
-    #         acq_choice = acqs[acq_index]
-    #     elif self.parameter.hyperparameter_selection == "random":
-    #         acq_choice = np.random.choice(acqs)
-
-    #     kernel_probs = kernel_weights / np.sum(kernel_weights)
-    #     kernel_index = np.random.multinomial(1, kernel_probs).argmax()
-
-    #     if self.parameter.hyperparameter_selection == "multinomial":
-    #         kernel_choice = kernels[kernel_index]
-    #     elif self.parameter.hyperparameter_selection == "random":
-    #         kernel_choice = np.random.choice(kernels)
-
-    #     if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
-    #         self.parameter.acquisition = acq_choice
-    #         self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
-    #             kernel_choice()
-    #         )
-
-    #     return acq_index, kernel_index
