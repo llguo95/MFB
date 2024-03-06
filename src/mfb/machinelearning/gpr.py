@@ -61,12 +61,12 @@ class Sogpr_Parameters:
     mean: gpytorch.means.Mean = gpytorch.means.ZeroMean()
     kernel: gpytorch.kernels.Kernel = gpytorch.kernels.ScaleKernel(
         gpytorch.kernels.RBFKernel())
-    noise_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
     training_iter: int = 50
     prediction_strategy: Any = None
+    mll_restarts: int = 1
 
 
 class ExactGPModel(ExactGP):
@@ -298,15 +298,13 @@ class Cokgj_Parameters:
             )
         ),
     ])
-    noise_fix: bool = False
-    noise_lf_fix: bool = False
-    noise_hf_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
     training_iter: int = 50
     prediction_strategy: MultiFidelityPredictionStrategy = \
         MultiFidelityPredictionStrategy
+    mll_restarts: int = 1
 
 
 class CokgjModel(MultifidelityGPModel):
@@ -575,15 +573,13 @@ class MultitaskGPR_Parameters:
     kernel: gpytorch.kernels.Kernel or List[gpytorch.kernels.Kernel] = \
         gpytorch.kernels.ScaleKernel(
         gpytorch.kernels.RBFKernel())
-    noise_fix: bool = False
-    noise_lf_fix: bool = False
-    noise_hf_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
     training_iter: int = 50
     prediction_strategy: MultiFidelityPredictionStrategy = \
         MultiFidelityPredictionStrategy
+    mll_restarts: int = 1
 
 
 class MultitaskGPModel(MultifidelityGPModel):
@@ -766,7 +762,6 @@ class Cokgd_Parameters:
     kernel: gpytorch.kernels.Kernel or List[gpytorch.kernels.Kernel] = \
         gpytorch.kernels.ScaleKernel(
         gpytorch.kernels.RBFKernel())
-    noise_fix: bool = False
     opt_algo: torch.optim.Optimizer = torch.optim.Adam
     opt_algo_kwargs: dict = field(default_factory=dict)
     verbose_training: bool = False
