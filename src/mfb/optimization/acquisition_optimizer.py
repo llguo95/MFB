@@ -43,7 +43,7 @@ class Acquisition_Parameters():
     acq_restarts: int = 1
 
 
-def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='LBFGS', acq_restarts=1):
+def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='LBFGS', acq_restarts=1, acq_opt_iterations=100):
     """Method to optimize an acquisition function over a given domain.
 
     Args:
@@ -88,7 +88,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
             loss.backward()
             return loss
 
-        for _ in range(50):
+        for _ in range(acq_opt_iterations):
             # Take a step defined within the closure
             optimizer.step(closure=closure)
 
@@ -123,7 +123,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
 
 
 def optimize_multifidelity_acquisition(
-        multifidelity_acq_f, multifidelity_function, dimensionality, optimizer_type
+        multifidelity_acq_f, multifidelity_function, dimensionality, optimizer_type, acq_opt_iterations=100
 ):
     """Method to optimize a multi-fidelity acquisition function per fidelity.
 
@@ -141,9 +141,6 @@ def optimize_multifidelity_acquisition(
         fid_tot: recommended fidelity
     """
 
-    # # Set initial acquisition value for maximization
-    # acq_val_tot = -torch.inf
-
     new_x_fids = []
     acq_val_fids = []
     for fid, cost in enumerate(multifidelity_function.costs):
@@ -158,29 +155,12 @@ def optimize_multifidelity_acquisition(
             function=multifidelity_function.fidelity_functions[fid],
             dimensionality=dimensionality,
             optimizer_type=optimizer_type,
+            acq_opt_iterations=acq_opt_iterations,
         )
 
         # Collect candidate inputs and corresponding acquisition values
         new_x_fids.append(new_x)
         acq_val_fids.append(acq_val)
-
-        # if str(acq_val) == 'nan':
-        #     acq_val = acq_val_tot
-
-        # if acq_val > acq_val_tot:
-        #     # If better (higher) acquisition value found, set values
-        #     # to be returned
-        #     new_x_tot = new_x
-        #     # new_obj_tot = new_obj
-        #     acq_val_tot = acq_val
-        #     cost_tot = cost
-        #     fid_tot = fid
-
-        # if acq_val == -torch.inf:
-        #     new_x_tot = torch.rand(1, dimensionality)
-        #     # new_obj_tot = torch.tensor([[1e6]])
-        #     cost_tot = 0
-        #     fid_tot = 0
 
     # Determine which fidelity to evaluate from
     # print()
