@@ -42,7 +42,8 @@ hyperparameters:
     dimensionality: 4
   regression:
     seed: 0
-    gp_initialization: False
+    gp_initialization: True
+    # gp_initialization: False
   optimization:
     objective_name: "EA"
     lf_cost: 0.16

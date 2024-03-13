@@ -158,11 +158,8 @@ def spinodal_opt(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
     regressor_class = getattr(mfb.machinelearning.gpr, regression_type)
-    regression_noise_fix = False  # not (data_aug_type == 'noise')
 
     if regression_type in ["Cokgj", "Cokgd"]:
-        if regression_type == "Cokgj":
-            regression_noise_fix = 0
         # Note: no fidelity mixture
         regression_mean = torch.nn.ModuleList([
             regression_mean_base_class(),
@@ -229,7 +226,6 @@ def spinodal_opt(
         likelihood=regression_likelihood_class(),
         kernel=regression_covar,
         mean=regression_mean,
-        noise_fix=regression_noise_fix,
         opt_algo=regression_opt_class,
         opt_algo_kwargs=regression_opt_kwargs,
         training_iter=regression_training_iter,
