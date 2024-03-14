@@ -23,6 +23,10 @@ __status__ = 'Stable'
 class SobolSequence_torch(f3dasm.Sampler):
     """Sampling via Sobol Sequencing with PyTorch"""
 
+    def __init__(self, design: f3dasm.Domain, seed: int = None, number_of_samples: int = None, scramble=True,):
+        super().__init__(design, seed, number_of_samples)
+        self.scramble = scramble
+
     def sample_continuous(self, numsamples: int) -> np.ndarray:
         """Sample from continuous space
 
@@ -39,7 +43,7 @@ class SobolSequence_torch(f3dasm.Sampler):
         dimensions = len(continuous)
 
         sobolengine = SobolEngine(
-            dimension=dimensions, scramble=True, seed=self.seed)
+            dimension=dimensions, scramble=self.scramble, seed=self.seed)
         samples = sobolengine.draw(numsamples).numpy()
 
         # stretch samples

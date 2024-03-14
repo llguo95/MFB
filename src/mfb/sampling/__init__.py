@@ -3,6 +3,7 @@
 
 # Locals
 from .sobolsequence_torch import SobolSequence_torch
+from .ssadoe import qrdoe_to_ssadoe, generate_qr_ssadoe, plot_S1_convergence
 
 #                                                          Authorship & Credits
 # =============================================================================

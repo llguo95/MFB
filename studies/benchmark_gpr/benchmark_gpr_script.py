@@ -32,6 +32,7 @@ def benchmark_gpr_function(
     data_training_size_lf = design.get('data_training_size_lf')
     data_training_size_hf = design.get('data_training_size_hf')
     data_seed = design.get('data_seed')
+    data_sampling_method = design.get('data_sampling_method')
 
     # meta
     data_analytic = True
@@ -188,7 +189,6 @@ def benchmark_gpr_function(
         likelihood=regression_likelihood_class(),
         kernel=regression_covar,
         mean=regression_mean,
-        noise_fix=regression_noise_fix,
         opt_algo=regression_opt_class,
         opt_algo_kwargs=regression_opt_kwargs,
         training_iter=regression_training_iter,
@@ -235,38 +235,34 @@ def benchmark_gpr_function(
             fidelity_functions,
             [data_training_size_lf, data_training_size_hf]
         )):
-            sampler = mfb.sampling.SobolSequence_torch(
-                design=data_parameter_domain, seed=data_seed
+            qr_sequence, saltelli_sequence, sobol_sequence_qr, sobol_sequence_ssa = mfb.sampling.generate_qr_ssadoe(
+                N=numsamples, D=data_dimensionality, return_sobol=True
             )
-            samples = sampler.get_samples(numsamples=numsamples)
 
-            # output = fidelity_function(samples)
-            samples.add_output(output=fidelity_function(samples))
+            if data_sampling_method == 'qr':
+                train_x = qr_sequence
+            elif data_sampling_method == 'ssa':
+                train_x = saltelli_sequence
+            elif data_sampling_method == 'sobol_qr':
+                train_x = sobol_sequence_qr
+            elif data_sampling_method == 'sobol_ssa':
+                train_x = sobol_sequence_ssa
 
-            train_x = torch.tensor(
-                samples.get_input_data().values)
-
-            train_y = torch.tensor(
-                samples.get_output_data().values.flatten())
+            train_y = fidelity_function(train_x)
 
             # Scaling the output
-            if fidelity == 0:
-                scaler = StandardScaler()
-                scaler.fit(train_y.numpy()[:, None])
-                scalers.append(scaler)
-            else:
-                scalers.append(scaler)
-
-            train_y_scaled = torch.tensor(
-                scaler.transform(train_y.numpy()[:, None]).flatten())
-
-            samples.add_output(output=train_y_scaled)
             # if fidelity == 0:
-            #     fidelity_name = 'lf'
+            scaler = StandardScaler()
+            scaler.fit(train_y)
+            scalers.append(scaler)
             # else:
-            #     fidelity_name = 'hf'
-            # samples.data.data.to_csv(
-            #     '/home/leoguo/GitHub/MFB/studies/benchmark_gpr/r2_study_datasets/%d_%d_%d_%s.csv' % (data_training_size_lf, data_training_size_hf, data_seed, fidelity_name))
+            #     scalers.append(scaler)
+
+            train_y_scaled = scaler.transform(train_y)
+
+            samples = f3dasm.ExperimentData(design=data_parameter_domain)
+            samples.add_numpy_arrays(input=train_x, output=train_y_scaled)
+
             regression_train_data_list.append(samples)
     else:
         # To be implemented accordingly
@@ -356,22 +352,23 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 1,
-            'data_fun_name': 'AlpineN2',
+            'data_dimensionality': 2,
+            'data_fun_name': 'Sphere',
             'data_aug_type': 'bias',
             'data_aug_coeff': 0.8,
             'data_training_size_lf': 32,
-            'data_training_size_hf': 8,
+            'data_training_size_hf': 4,
             'data_seed': 0,
+            'data_sampling_method': 'sobol_ssa',
             'regression_seed': 0,
-            'regression_type': 'Cokgj',
+            'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
             'regression_noise_fix': 0,
             'regression_noise_lf_fix': 0,
-            'regression_outputscale_lf_fix': 1,
+            'regression_outputscale_lf_fix': 0,
             'regression_lengthscale_lf_fix': 0,
-            'regression_noise_hf_fix': 1,
-            'regression_outputscale_hf_fix': 1,
+            'regression_noise_hf_fix': 0,
+            'regression_outputscale_hf_fix': 0,
             'regression_lengthscale_hf_fix': 0,
             'regression_rho_fix': 0,
             'regression_covar_factor_fix': 0,

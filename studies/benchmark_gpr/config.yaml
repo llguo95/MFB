@@ -20,7 +20,7 @@ function_name_categories: [
   # "Ridge",
   # "RotatedHyperEllipsoid",
   # "Salomon",
-  "Schwefel",
+  # "Schwefel",
   # "Schwefel2_20",
   # "Schwefel2_21",
   # "Schwefel2_22",
@@ -41,17 +41,18 @@ function_name_categories: [
 
 dimensionality_categories: [
   # "1",
-  "2",
-  "3",
+  # "2",
+  # "3",
+  "4",
   # "5",
 ]
 
 trial_categories: [
   "0", 
-  # "1", 
-  # "2", 
-  # "3", 
-  # "4",
+  "1", 
+  "2", 
+  "3", 
+  "4",
   # "5",
   # "6",
   # "7",
@@ -81,8 +82,8 @@ aug_type_categories: [
 aug_coefficient_categories: [
   # "0.1",
   # "0.75",
-  "0.9",
-  # "1.0",
+  # "0.9",
+  "1.0",
 ]
 
 data_training_size_lf_categories: [
@@ -102,8 +103,10 @@ data_training_size_lf_categories: [
 data_training_size_hf_categories: [
   # "2",
   # "6",
+  "8",
   # "10",
   # "14",
+  "16",
   # "18",
   # "22",
   # "26",
@@ -111,11 +114,20 @@ data_training_size_hf_categories: [
   "32",
   # "34",
   # "38",
+  "64",
+  "128",
+]
+
+data_sampling_method_categories: [
+  "qr",
+  "ssa",
+  "sobol_qr",
+  "sobol_ssa",
 ]
 
 regression_type_categories: [
-  # "Sogpr",
-  "Cokgj",
+  "Sogpr",
+  # "Cokgj",
   # "MultitaskGPR",
   # "Cokgd",
 ]
@@ -133,22 +145,22 @@ regression_noise_fix_categories : [
 
 regression_noise_lf_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 regression_outputscale_lf_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 regression_lengthscale_lf_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 regression_noise_hf_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 regression_outputscale_hf_fix_categories : [
@@ -163,12 +175,12 @@ regression_lengthscale_hf_fix_categories : [
 
 regression_rho_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 regression_covar_factor_fix_categories : [
   "0",
-  "1",
+  # "1",
 ]
 
 design:
@@ -201,6 +213,10 @@ design:
     data_seed:
       _target_: f3dasm.CategoricalParameter
       categories: ${trial_categories}
+
+    data_sampling_method:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${data_sampling_method_categories}
 
     regression_seed:
       _target_: f3dasm.CategoricalParameter
