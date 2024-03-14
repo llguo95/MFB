@@ -639,6 +639,11 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             else:
                 self.parameter.acquisition_hyperparameters.stagnation += 1
 
+            try:
+                function.iteration_number += 1
+            except:
+                pass
+
             # self.add_iteration_to_data(x, y)
             self.train_data.add_numpy_arrays(input=x, output=y)
 
