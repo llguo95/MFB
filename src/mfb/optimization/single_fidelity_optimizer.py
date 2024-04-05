@@ -15,7 +15,6 @@ import gpytorch
 
 from sklearn.preprocessing import StandardScaler
 from scipy.spatial import distance_matrix
-from scipy.stats.qmc import discrepancy
 
 # Third-party
 import numpy as np
@@ -196,7 +195,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             'r2_histories/r2_history_%d.csv' % jobnumber)
 
     def _select_new_candidate(self, function, surrogate, jobnumber, iteration):
-        # print(discrepancy(self.train_data.get_input_data().values, method='MD'))
         if self.parameter.input_distance_threshold == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 model=surrogate.model,
@@ -259,12 +257,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 input_values = self.train_data.get_input_data().values
 
                 # Calculate input-based minimum distances score
-                # print()
-                # print(discrepancy(input_values.copy(), method='MD'))
                 input_values_new = np.vstack((input_values.copy(), new_x))
-
-                # print(acquisition_class.__name__)
-                # print(discrepancy(input_values_new, method='MD'))
                 dist_mat_new = distance_matrix(
                     input_values_new, input_values_new)
 
@@ -278,7 +271,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 # Calculate exploitation score in (-inf, +inf)
                 exploitation_score = np.log10(dist_median / new_min)
-                # exploitation_score = discrepancy(input_values_new, method='MD')
 
                 exploitation_scores.append(exploitation_score)
 
@@ -511,14 +503,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,
                     design=self.train_data.design,
-                    parameter=self.parameter.regressor_hyperparameters,
                 )
 
-                surrogate = regressor.train(
-                    fix_name_value_list=fix_name_value_list,
-                    state_dict=state_dict,
-                    mll_restarts=mll_restarts,
-                )
+                surrogate = regressor.train()
 
             if self.parameter.save_r2:
                 test_x = torch.tensor(self.test_data.get_input_data().values)
@@ -598,7 +585,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         self.parameter.iterations = iterations
 
         if self.parameter.save_r2:
-            # n_splits = min(5, len(self.data) // 2)
             self._test_train_split()
         else:
             self.train_data = self.data
