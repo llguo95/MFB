@@ -200,16 +200,16 @@ class TorchGPRegressor(Regressor):
                     param_parent_module.register_constraint(
                         param_child_name,
                         gpytorch.constraints.Interval(
-                            fix_value, fix_value + 1e-6
+                            # fix_value, fix_value + 1e-6
+                            fix_value * 0.999, fix_value * 1.001
                         )
                     )
 
         best_loss = torch.inf
         new_state_dict = copy.deepcopy(model.state_dict())
 
-        for _ in range(mll_restarts):
-
-            if state_dict is not None:
+        for i_restart in range(mll_restarts):
+            if state_dict is not None and i_restart == 0:
                 model.load_state_dict(state_dict)
             else:
                 model.likelihood.raw_noise = torch.nn.init.normal_(
@@ -264,6 +264,10 @@ class TorchGPRegressor(Regressor):
                     train_y = torch.cat(self.train_y)
                 else:
                     train_y = self.train_y.clone()
+
+                if model.state_dict() != state_dict and state_dict is not None and i_restart == 0:
+                    model.load_state_dict(state_dict)
+
                 loss = -mll(output, train_y)
                 if loss < best_loss:
                     best_loss = loss
