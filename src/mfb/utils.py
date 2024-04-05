@@ -25,7 +25,7 @@ __status__ = 'Stable'
 # =============================================================================
 
 
-def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None,):
+def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None, test_y=None, return_confidence_ratio=False,):
     """Method to calculate error metrics and scores regarding GPR results.
 
     Args:
@@ -45,8 +45,16 @@ def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None,):
         else:
             pred_mean = observed_pred.mean.detach().numpy()
             exact_y = scaler.transform(exact_y.copy()[:, None]).flatten()
+            if test_y is not None:
+                test_y = scaler.transform(test_y.copy()).flatten()
     else:
         pred_mean = scaler.inverse_transform(mean[:, None]).flatten()
+
+    if test_y is not None:
+        # Calculate confidence interval accuracy
+        lcb, ucb = observed_pred.confidence_region()
+        confidence_ratio = np.sum((test_y - lcb.numpy() > 0) *
+                                  (ucb.numpy() - test_y > 0)) / len(test_y)
 
     # Calculate L1, L2 and L-infinity norms
     l1_norm = np.linalg.norm(exact_y - pred_mean, ord=1)
@@ -87,7 +95,10 @@ def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None,):
         index=['p-distance', 'mean p-error', 'sample p-deviation', 'R^2_p']
     )
 
-    return metrics_df
+    if return_confidence_ratio:
+        return metrics_df, confidence_ratio
+    else:
+        return metrics_df
 
 
 ####################################
