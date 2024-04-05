@@ -70,7 +70,14 @@ def main(config):
             ].index
         ).reset_index(drop=True)
 
-        data.add(data=df_input_filter6)
+        df_input_filter7 = df_input_filter6.drop(
+            df_input_filter6.loc[
+                (df_input_filter6.input.regression_gp_initialization == "False") &
+                (df_input_filter6.input.optimization_gpi_r2_threshold != "0.7")
+            ].index
+        ).reset_index(drop=True)
+
+        data.add(data=df_input_filter7)
 
         # Save input data
         input_data = data.get_input_data()
