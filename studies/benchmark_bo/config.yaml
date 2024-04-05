@@ -4,7 +4,7 @@ defaults:
 function_name_categories: [
   # "Ackley",
   # "AlpineN1",
-  "AlpineN2",
+  # "AlpineN2",
   # "Brown", # Convex
   # "DixonPrice", # Convex
   # "Exponential", # Convex
@@ -26,7 +26,7 @@ function_name_categories: [
   # "Shubert",
   # "ShubertN3",
   # "ShubertN4",
-  # "Sphere", # Convex
+  "Sphere", # Convex
   # "StyblinskiTang",
   # "Thevenot",
   # "XinSheYangN2",
@@ -39,7 +39,8 @@ dimensionality_categories: [
   # "2",
   # "3",
   # "4",
-  "5",
+  # "5",
+  "6",
 ]
 
 data_seed_categories: [
@@ -117,12 +118,12 @@ optimization_acquisition_type_categories: [
   # "ExpectedImprovement",
   "LogExpectedImprovement",
   # "UpperConfidenceBound",
-  "adaptive",
+  # "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  "multinomial",
+  # "multinomial",
   # "random",
   # "scheduling",
 ]
@@ -182,6 +183,13 @@ optimization_acq_restarts_categories: [
   # "1",
   # "5",
   "10",
+]
+
+optimization_gpi_r2_threshold_categories: [
+  "-1e6",
+  "0.3",
+  "0.7",
+  "1.",
 ]
 
 
@@ -286,6 +294,10 @@ design:
     optimization_acq_restarts:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_acq_restarts_categories}
+
+    optimization_gpi_r2_threshold:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_gpi_r2_threshold_categories}
 
   output_space:
     y_rec:
