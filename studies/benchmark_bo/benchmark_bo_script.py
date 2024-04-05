@@ -17,6 +17,7 @@ def benchmark_bo_function(
     data_initial_regional: bool = False,
     visualize_iteration: bool = False,
     verbose_training: bool = False,
+    hf_data_aug_coeff: float = 1.,
 ):
 
     #######################
@@ -75,6 +76,9 @@ def benchmark_bo_function(
     )
     optimization_acq_restarts = design.get(
         'optimization_acq_restarts'
+    )
+    optimization_gpi_r2_threshold = design.get(
+        'optimization_gpi_r2_threshold'
     )
 
     # meta
@@ -227,7 +231,7 @@ def benchmark_bo_function(
     # derivative
     fidelity_functions = []
 
-    for aug_coeff in [data_aug_coeff, 1.]:
+    for aug_coeff in [data_aug_coeff, hf_data_aug_coeff]:
         if data_analytic:
             if data_aug_type == 'noise':
                 noise_augmentor = mfb.functions.NoiseInterpolator(
@@ -364,6 +368,7 @@ def benchmark_bo_function(
             save_r2=save_r2,
             gp_initialization=regression_gp_initialization,
             acq_opt_iterations=optimization_acq_opt_iterations,
+            r2_threshold=optimization_gpi_r2_threshold,
         )
     else:
         optimization_parameters = optimization_parameters_class(
@@ -414,7 +419,7 @@ def benchmark_bo_function(
 
     design.set('opt_time', end - start)
 
-    logging.info('job %d: optimal design = %s, optimal objective = %s' %
+    logging.info('job %d optimal design = %s, optimal objective = %s' %
                  (design.job_number, optimization_result['x_rec'], optimization_result['y_rec']))
     # design.set('x_rec', optimization_result['x_rec'])
     design.set('y_rec', optimization_result['y_rec'])
@@ -423,6 +428,7 @@ def benchmark_bo_function(
 
 
 if __name__ == "__main__":
+    # import warnings
     # warnings.filterwarnings(
     #     "ignore", message=".*jitter")
     # warnings.filterwarnings(
@@ -445,19 +451,19 @@ if __name__ == "__main__":
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.95,
-            'data_initial_doe_size_hf': 16,
+            'data_initial_doe_size_hf': 8,
             'data_initial_doe_size_lf': 32,
             'regression_seed': 0,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'MaternKernel',
             'regression_mll_restarts': 1,
-            'regression_gp_initialization': 0,
+            'regression_gp_initialization': 1,
             # 'optimization_trial': 0,
             'optimization_lf_cost': 0.15,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
-            # 'optimization_acquisition_type': 'UpperConfidenceBound',
+            'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
-            'optimization_acquisition_type': 'LogExpectedImprovement',
+            # 'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'ThompsonSampling',
@@ -477,6 +483,7 @@ if __name__ == "__main__":
             'optimization_input_distance_threshold_end': 'adaptive_threshold',
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
+            'optimization_gpi_r2_threshold': 0.7,
         },
         dict_output={
             'y_rec': np.nan,
@@ -486,9 +493,10 @@ if __name__ == "__main__":
 
     design = benchmark_bo_function(
         design,
-        data_initial_regional=False,
-        visualize_iteration=False,
-        verbose_training=False,
+        # data_initial_regional=True,
+        # visualize_iteration=True,
+        # verbose_training=True,
+        # hf_data_aug_coeff=0.95,
     )
     # logging.info(design.output_data)
 
