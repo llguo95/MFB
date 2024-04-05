@@ -15,6 +15,7 @@ import gpytorch
 
 from sklearn.preprocessing import StandardScaler
 from scipy.spatial import distance_matrix
+from scipy.stats.qmc import discrepancy
 
 # Third-party
 import numpy as np
@@ -63,6 +64,7 @@ class BayesianOptimizationTorch_Parameters(
     input_distance_threshold: float = 'no_threshold'
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
+    r2_threshold: float = 0.75
 
 
 @dataclass
@@ -80,12 +82,16 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         lower, upper = bounds.T
         self.train_data.data.data['input'] = (
             self.train_data.get_input_data() - lower) / (upper - lower)
+        self.test_data.data.data['input'] = (
+            self.test_data.get_input_data() - lower) / (upper - lower)
 
     def inverse_scale_input(self, bounds):
         """Method to scale the GP training input data by fidelity by the given bounds.
         """
         lower, upper = bounds.T
         self.train_data.data.data['input'] = self.train_data.get_input_data(
+        ) * (upper - lower) + lower
+        self.test_data.data.data['input'] = self.test_data.get_input_data(
         ) * (upper - lower) + lower
 
     def scale_output(self):
@@ -95,6 +101,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         scaler = StandardScaler()
         self.train_data.data.data['output'] = scaler.fit_transform(
             self.train_data.data.data['output'].values)
+        self.test_data.data.data['output'] = scaler.transform(
+            self.test_data.data.data['output'].values)
         return scaler
 
     def inverse_scale_output(self):
@@ -102,6 +110,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         """
         self.train_data.data.data['output'] = self.scaler.inverse_transform(
             self.train_data.data.data['output'].values
+        )
+        self.test_data.data.data['output'] = self.scaler.inverse_transform(
+            self.test_data.data.data['output'].values
         )
 
     def save_progress(self, jobnumber, new_x=None, new_obj=None):
@@ -185,6 +196,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             'r2_histories/r2_history_%d.csv' % jobnumber)
 
     def _select_new_candidate(self, function, surrogate, jobnumber, iteration):
+        # print(discrepancy(self.train_data.get_input_data().values, method='MD'))
         if self.parameter.input_distance_threshold == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 model=surrogate.model,
@@ -247,7 +259,12 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 input_values = self.train_data.get_input_data().values
 
                 # Calculate input-based minimum distances score
+                # print()
+                # print(discrepancy(input_values.copy(), method='MD'))
                 input_values_new = np.vstack((input_values.copy(), new_x))
+
+                # print(acquisition_class.__name__)
+                # print(discrepancy(input_values_new, method='MD'))
                 dist_mat_new = distance_matrix(
                     input_values_new, input_values_new)
 
@@ -261,6 +278,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 # Calculate exploitation score in (-inf, +inf)
                 exploitation_score = np.log10(dist_median / new_min)
+                # exploitation_score = discrepancy(input_values_new, method='MD')
 
                 exploitation_scores.append(exploitation_score)
 
@@ -275,14 +293,14 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     (1 - iteration / self.parameter.iterations) * \
                     self.parameter.input_distance_threshold
 
-            if self.dimensionality == 2 and self.parameter.visualize_iteration:
-                plot_ada_input(
-                    x=input_values[:, 0],
-                    y=input_values[:, 1],
-                    threshold=threshold,
-                    dist_median=dist_median,
-                    new_x_candidates=new_x_candidates
-                )
+            # if self.dimensionality == 2 and self.parameter.visualize_iteration:
+            #     plot_ada_input(
+            #         x=input_values[:, 0],
+            #         y=input_values[:, 1],
+            #         threshold=threshold,
+            #         dist_median=dist_median,
+            #         new_x_candidates=new_x_candidates
+            #     )
 
             # Accept acquisition candidates based on exploitation scores and threshold
             accepted_indices_bool = np.array(
@@ -346,7 +364,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         input_data_values = self.data.get_input_data().values
         output_data_values = self.data.get_output_data().values
 
-        n_test = len(input_data_values) // n_splits
+        n_test = max(2, len(input_data_values) // n_splits)
         train_input_data_values = input_data_values[n_test:]
         train_output_data_values = output_data_values[n_test:]
         train_data = f3dasm.ExperimentData(design=self.data.design)
@@ -375,42 +393,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 objective value.
         """
 
-        regression_covar_base_name = None
-        fix_name_value_list = []
-        state_dict = None
-
-        # Initialize Gaussian process
-        if self.parameter.gp_initialization:
-            if len(self.train_data) == self.n_check:
-                logging.info('job %d: initializing GP (total of %d training data points).' % (
-                    jobnumber, self.n_check))
-                self.n_check = int(self.n_check * 1.5)
-                self.state_dict_path, state_dict = dataset_to_informed_surrogate(
-                    regression_type='Sogpr',
-                    path=self.path,
-                    data_bounds=samples_bounds,
-                    mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
-                    n_splits=min(5, len(self.train_data) // 2)
-                )
-            else:
-                state_dict = torch.load(self.state_dict_path)
-            regression_covar_base_name = state_dict.pop(
-                'regression_covar_base_name'
-            )
-            fix_name_value_list = state_dict.pop(
-                'fix_name_value_list'
-            )
-
-        # Override kernel type
-        if regression_covar_base_name is not None:
-            regression_covar_base_class = getattr(
-                gpytorch.kernels, regression_covar_base_name
-            )
-            self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
-                regression_covar_base_class(
-                    ard_num_dims=1)
-            )
-
         # Specify dimensionality for acquisition
         self.dimensionality = len(self.train_data.design.input_space)
 
@@ -437,7 +419,50 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
         ))
 
-        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
+        regression_covar_base_name = None
+        fix_name_value_list = []
+        state_dict = None
+
+        # Initialize Gaussian process
+        if self.parameter.gp_initialization:
+            if len(self.train_data) == self.n_check:
+                logging.info('job %d initializing GP (total of %d training data points).' % (
+                    jobnumber, self.n_check))
+                self.n_check = int(self.n_check * 1.5)
+                self.state_dict_path, state_dict = dataset_to_informed_surrogate(
+                    regression_input_data=self.train_data.get_input_data().values,
+                    regression_output_data=self.train_data.get_output_data().values,
+                    regression_type='Sogpr',
+                    path=self.path,
+                    data_bounds=samples_bounds,
+                    mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
+                    n_splits=min(5, len(self.train_data) // 2),
+                    jobnumber=jobnumber,
+                    iteration=iteration,
+                    test_input_data=self.test_data.get_input_data().values,
+                    test_output_data=self.test_data.get_output_data().values,
+                    r2_threshold=self.parameter.r2_threshold,
+                )
+            else:
+                state_dict = torch.load(self.state_dict_path)
+            regression_covar_base_name = state_dict.pop(
+                'regression_covar_base_name'
+            )
+            fix_name_value_list = state_dict.pop(
+                'fix_name_value_list'
+            )
+
+        # Override kernel type
+        if regression_covar_base_name is not None:
+            regression_covar_base_class = getattr(
+                gpytorch.kernels, regression_covar_base_name
+            )
+            self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
+                regression_covar_base_class(
+                    ard_num_dims=1)
+            )
+
+        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts
 
         if self.parameter.bma:
             surrogate_list = []
@@ -486,9 +511,14 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,
                     design=self.train_data.design,
+                    parameter=self.parameter.regressor_hyperparameters,
                 )
 
-                surrogate = regressor.train()
+                surrogate = regressor.train(
+                    fix_name_value_list=fix_name_value_list,
+                    state_dict=state_dict,
+                    mll_restarts=mll_restarts,
+                )
 
             if self.parameter.save_r2:
                 test_x = torch.tensor(self.test_data.get_input_data().values)
@@ -568,8 +598,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         self.parameter.iterations = iterations
 
         if self.parameter.save_r2:
-            n_splits = min(5, len(self.data) // 2)
-            self._test_train_split(n_splits=n_splits,)
+            # n_splits = min(5, len(self.data) // 2)
+            self._test_train_split()
         else:
             self.train_data = self.data
 
