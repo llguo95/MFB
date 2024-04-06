@@ -430,7 +430,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
                     n_splits=min(5, len(self.train_data) // 2),
                     jobnumber=jobnumber,
-                    iteration=iteration,
                     test_input_data=self.test_data.get_input_data().values,
                     test_output_data=self.test_data.get_output_data().values,
                     r2_threshold=self.parameter.r2_threshold,
