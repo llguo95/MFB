@@ -513,7 +513,6 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 exact_y = self.test_data.get_output_data().values
 
                 df = gp_metrics(
-                    scaler=self.scaler,
                     exact_y=exact_y.flatten(),
                     observed_pred=observed_pred,
                 )
