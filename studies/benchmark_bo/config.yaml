@@ -186,12 +186,17 @@ optimization_acq_restarts_categories: [
 ]
 
 optimization_gpi_r2_threshold_categories: [
-  "-1e6",
-  "0.3",
+  # "-1e6",
+  # "0.3",
   "0.7",
-  "1.",
+  # "1.",
 ]
 
+optimization_gpi_n_check_factor_categories: [
+  "1.05",
+  "1.25",
+  "1.5",
+]
 
 design:
   input_space:
@@ -298,6 +303,10 @@ design:
     optimization_gpi_r2_threshold:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_gpi_r2_threshold_categories}
+
+    optimization_gpi_n_check_factor:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_gpi_n_check_factor_categories}
 
   output_space:
     y_rec:

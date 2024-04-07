@@ -73,7 +73,8 @@ def main(config):
         df_input_filter7 = df_input_filter6.drop(
             df_input_filter6.loc[
                 (df_input_filter6.input.regression_gp_initialization == "False") &
-                (df_input_filter6.input.optimization_gpi_r2_threshold != "0.7")
+                ((df_input_filter6.input.optimization_gpi_r2_threshold != "0.7") |
+                 (df_input_filter6.input.optimization_gpi_n_check_factor != "1.5"))
             ].index
         ).reset_index(drop=True)
 
