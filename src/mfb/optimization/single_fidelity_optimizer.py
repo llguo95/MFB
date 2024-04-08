@@ -64,6 +64,7 @@ class BayesianOptimizationTorch_Parameters(
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
     r2_threshold: float = 0.75
+    n_check_factor: float = 1.5
 
 
 @dataclass
@@ -420,7 +421,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if len(self.train_data) == self.n_check:
                 logging.info('job %d initializing GP (total of %d training data points).' % (
                     jobnumber, self.n_check))
-                self.n_check = int(self.n_check * 1.5)
+                self.n_check = max(
+                    self.n_check + 1,
+                    int(self.n_check * self.parameter.n_check_factor)
+                )
                 self.state_dict_path, state_dict = dataset_to_informed_surrogate(
                     regression_input_data=self.train_data.get_input_data().values,
                     regression_output_data=self.train_data.get_output_data().values,
@@ -497,7 +501,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             except:
                 # Build and train (standard) regressor
                 logging.info(
-                    "job %d: bad state dictionary found. Reverting to standard regressor model parameters." % jobnumber
+                    "job %d bad state dictionary found. Reverting to standard regressor model parameters." % jobnumber
                 )
                 regressor = self.parameter.regressor(
                     train_data=self.train_data,

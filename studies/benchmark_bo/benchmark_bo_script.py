@@ -80,6 +80,9 @@ def benchmark_bo_function(
     optimization_gpi_r2_threshold = design.get(
         'optimization_gpi_r2_threshold'
     )
+    optimization_gpi_n_check_factor = design.get(
+        'optimization_gpi_n_check_factor'
+    )
 
     # meta
     optimization_acq_opt_iterations = 100
@@ -369,6 +372,7 @@ def benchmark_bo_function(
             gp_initialization=regression_gp_initialization,
             acq_opt_iterations=optimization_acq_opt_iterations,
             r2_threshold=optimization_gpi_r2_threshold,
+            n_check_factor=optimization_gpi_n_check_factor,
         )
     else:
         optimization_parameters = optimization_parameters_class(
@@ -484,6 +488,7 @@ if __name__ == "__main__":
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
             'optimization_gpi_r2_threshold': 0.7,
+            'optimization_gpi_n_check_factor': 1.5,
         },
         dict_output={
             'y_rec': np.nan,
