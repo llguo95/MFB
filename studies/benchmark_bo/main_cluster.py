@@ -78,7 +78,23 @@ def main(config):
             ].index
         ).reset_index(drop=True)
 
-        data.add(data=df_input_filter7)
+        df_input_filter8 = df_input_filter7.drop(
+            df_input_filter7.loc[
+                (df_input_filter7.input.optimization_acquisition_type == "UpperConfidenceBound") &
+                (df_input_filter7.input.optimization_hyperparameter_selection == "fixed") &
+                (df_input_filter7.input.optimization_acquisition_beta != "2.0")
+            ].index
+        ).reset_index(drop=True)
+
+        df_input_filter9 = df_input_filter8.drop(
+            df_input_filter8.loc[
+                (df_input_filter8.input.optimization_acquisition_type != "UpperConfidenceBound") &
+                (df_input_filter8.input.optimization_hyperparameter_selection == "fixed") &
+                (df_input_filter8.input.optimization_acquisition_beta != "0.0")
+            ].index
+        ).reset_index(drop=True)
+
+        data.add(data=df_input_filter9)
 
         # Save input data
         input_data = data.get_input_data()

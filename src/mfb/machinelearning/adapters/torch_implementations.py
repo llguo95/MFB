@@ -265,8 +265,12 @@ class TorchGPRegressor(Regressor):
                 else:
                     train_y = self.train_y.clone()
 
-                if model.state_dict() != state_dict and state_dict is not None and i_restart == 0:
-                    model.load_state_dict(state_dict)
+                current_state_dict = model.state_dict()
+                for key, value in current_state_dict.items():
+                    if value.isnan().item():
+                        current_state_dict[key] = torch.nn.init.normal_(
+                            current_state_dict[key])
+                model.load_state_dict(current_state_dict)
 
                 loss = -mll(output, train_y)
                 if loss < best_loss:

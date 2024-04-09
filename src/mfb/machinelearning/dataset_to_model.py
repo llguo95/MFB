@@ -229,7 +229,10 @@ def dataset_to_informed_surrogate(
 
     fix_name_value_lists = fix_name_value_prio_lists + fix_name_value_lists
     regression_covar_base_name_list = [
-        'MaternKernel', 'RBFKernel', 'RQKernel',]
+        'MaternKernel',
+        'RBFKernel',
+        'RQKernel',
+    ]
 
     model_iterable = itertools.product(
         fix_name_value_lists, regression_covar_base_name_list)
