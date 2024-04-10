@@ -122,7 +122,8 @@ def benchmark_gpr_function(
             offset=False,
         )
         data_parameter_domain = f3dasm.make_nd_continuous_domain(
-            bounds=regional_data_bounds if data_initial_regional else data_bounds,
+            # bounds=regional_data_bounds if data_initial_regional else data_bounds,
+            bounds=data_bounds,
             dimensionality=data_dimensionality,
         )
     else:
@@ -175,7 +176,7 @@ def benchmark_gpr_function(
     # Data-related
     # derivative
     test_sampler = f3dasm.sampling.SobolSequence(
-        design=data_parameter_domain, seed=0)
+        design=data_parameter_domain, seed=69420)
 
     test_x = torch.tensor(test_sampler.get_samples(
         numsamples=data_test_size_hf).get_input_data().values).to(torch.float32)
@@ -236,7 +237,7 @@ def benchmark_gpr_function(
             [data_training_size_lf, data_training_size_hf]
         )):
             qr_sequence, saltelli_sequence, sobol_sequence_qr, sobol_sequence_ssa = mfb.sampling.generate_qr_ssadoe(
-                N=numsamples, D=data_dimensionality, return_sobol=True
+                N=numsamples, D=data_dimensionality, return_sobol=True, seed=data_seed,
             )
 
             if data_sampling_method == 'qr':
@@ -248,6 +249,8 @@ def benchmark_gpr_function(
             elif data_sampling_method == 'sobol_ssa':
                 train_x = sobol_sequence_ssa
 
+            bounds = regional_data_bounds if data_initial_regional else data_bounds
+            train_x = train_x * (bounds[:, 1] - bounds[:, 0]) + bounds[:, 0]
             train_y = fidelity_function(train_x)
 
             # Scaling the output
@@ -306,16 +309,11 @@ def benchmark_gpr_function(
     else:
         exact_y = data_fun(test_x)
 
-    df = mfb.utils.gp_metrics(
-        scaler=scaler,
-        exact_y=exact_y.flatten(),
-        observed_pred=observed_pred,
-    )
-
-    if regression_type == 'Sogpr':
-        scalers = scalers[1]
-
     if visualize_gpr:
+
+        if regression_type == 'Sogpr':
+            scalers = scalers[1]
+
         mfb.utils.plot_iteration(
             function=data_fun,
             train_data=regression_train_data,
@@ -323,7 +321,14 @@ def benchmark_gpr_function(
             scaler=scalers,
             scale_training_data=True,
             regression_type=regression_type,
+            data_aug_coeff=hf_aug_coeff,
         )
+
+    df = mfb.utils.gp_metrics(
+        scaler=scaler,
+        exact_y=exact_y.flatten(),
+        observed_pred=observed_pred,
+    )
 
     if regression_type != 'Sogpr':
         y_lf = regression_train_data[0].get_output_data().values
@@ -352,14 +357,14 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 2,
+            'data_dimensionality': 6,
             'data_fun_name': 'Sphere',
-            'data_aug_type': 'bias',
+            'data_aug_type': 'noise',
             'data_aug_coeff': 0.8,
             'data_training_size_lf': 32,
-            'data_training_size_hf': 4,
+            'data_training_size_hf': 8,
             'data_seed': 0,
-            'data_sampling_method': 'sobol_ssa',
+            'data_sampling_method': 'sobol_qr',
             'regression_seed': 0,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'RBFKernel',
@@ -381,8 +386,8 @@ if __name__ == "__main__":
 
     design = benchmark_gpr_function(
         design=design,
-        data_initial_regional=False,
-        # hf_aug_coeff=.99,
+        # data_initial_regional=True,
+        # hf_aug_coeff=.65,
         # verbose_training=True,
         # visualize_gpr=True,
         # visualize_mll=True,
