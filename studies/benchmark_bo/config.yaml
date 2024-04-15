@@ -125,7 +125,7 @@ optimization_acquisition_type_categories: [
 optimization_hyperparameter_selection_categories: [
   "fixed",
   "multinomial",
-  # "random",
+  "random",
   # "scheduling",
 ]
 
