@@ -88,13 +88,19 @@ def main(config):
 
         df_input_filter9 = df_input_filter8.drop(
             df_input_filter8.loc[
-                (df_input_filter8.input.optimization_acquisition_type != "UpperConfidenceBound") &
-                (df_input_filter8.input.optimization_hyperparameter_selection == "fixed") &
+                ((df_input_filter8.input.optimization_acquisition_type == "adaptive") |
+                 ((df_input_filter8.input.optimization_acquisition_type != "UpperConfidenceBound") &
+                 (df_input_filter8.input.optimization_hyperparameter_selection == "fixed"))) &
                 (df_input_filter8.input.optimization_acquisition_beta != "0.0")
             ].index
         ).reset_index(drop=True)
 
-        data.add(data=df_input_filter9)
+        df_input_filter10 = df_input_filter9.loc[
+            ((df_input_filter9.input.regression_gp_initialization == "False") |
+             (df_input_filter9.input.regression_gp_initialization == "True") &
+             (df_input_filter9.input.regression_covar_base_name == "RBFKernel"))
+        ].reset_index(drop=True)
+        data.add(data=df_input_filter10)
 
         # Save input data
         input_data = data.get_input_data()
