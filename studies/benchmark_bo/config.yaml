@@ -67,6 +67,12 @@ aug_coefficient_categories: [
   "1.0",
 ]
 
+hf_aug_coefficient_categories: [
+  # "0.1",
+  # "0.9",
+  "1.0",
+]
+
 lf_cost_categories: [
   # "0.2",
   # "0.7",
@@ -221,6 +227,10 @@ design:
     data_aug_coeff:
       _target_: f3dasm.CategoricalParameter
       categories: ${aug_coefficient_categories}
+
+    data_hf_aug_coeff:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${hf_aug_coefficient_categories}
     
     data_initial_doe_size_hf:
       _target_: f3dasm.CategoricalParameter

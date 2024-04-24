@@ -17,7 +17,6 @@ def benchmark_bo_function(
     data_initial_regional: bool = False,
     visualize_iteration: bool = False,
     verbose_training: bool = False,
-    hf_data_aug_coeff: float = 1.,
 ):
 
     #######################
@@ -28,6 +27,7 @@ def benchmark_bo_function(
     # design
     data_seed = design.get('data_seed')
     data_aug_coeff = design.get('data_aug_coeff')
+    data_hf_aug_coeff = design.get('data_hf_aug_coeff')
     data_dimensionality = design.get('data_dimensionality')
     data_initial_doe_size_hf = design.get('data_initial_doe_size_hf')
     data_initial_doe_size_lf = design.get('data_initial_doe_size_lf')
@@ -234,7 +234,7 @@ def benchmark_bo_function(
     # derivative
     fidelity_functions = []
 
-    for aug_coeff in [data_aug_coeff, hf_data_aug_coeff]:
+    for aug_coeff in [data_aug_coeff, data_hf_aug_coeff]:
         if data_analytic:
             if data_aug_type == 'noise':
                 noise_augmentor = mfb.functions.NoiseInterpolator(
@@ -455,25 +455,25 @@ if __name__ == "__main__":
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.95,
+            'data_hf_aug_coeff': 1.,
             'data_initial_doe_size_hf': 8,
             'data_initial_doe_size_lf': 32,
             'regression_seed': 0,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'MaternKernel',
             'regression_mll_restarts': 1,
-            'regression_gp_initialization': 1,
-            # 'optimization_trial': 0,
+            'regression_gp_initialization': 0,
             'optimization_lf_cost': 0.15,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
-            'optimization_acquisition_type': 'UpperConfidenceBound',
+            # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
-            # 'optimization_acquisition_type': 'LogExpectedImprovement',
+            'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'ThompsonSampling',
             # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
-            # 'optimization_acquisition_beta': -1.0,
+            # 'optimization_acquisition_beta': 2.0,
             # optimization_hyperparameter_selection values: fixed (cannot be combined with adaptive acq), multinomial, random, scheduling
             # 'optimization_hyperparameter_selection': 'multinomial',
             # 'optimization_hyperparameter_selection': 'random',
@@ -501,7 +501,6 @@ if __name__ == "__main__":
         # data_initial_regional=True,
         # visualize_iteration=True,
         # verbose_training=True,
-        # hf_data_aug_coeff=0.95,
     )
     # logging.info(design.output_data)
 
