@@ -44,9 +44,9 @@ design:
       _target_: f3dasm.ContinuousParameter
 
 sampler:
-  _target_: mfb.sampling.SobolSequence_torch
+  _target_: mfb.sampling.SaltelliSequence_torch
   seed: 0
-  number_of_samples: 1
+  number_of_samples: 768 # Must be a multiple of D + 2 (= 6 currently)
 
 hpc:
   jobid: 0
