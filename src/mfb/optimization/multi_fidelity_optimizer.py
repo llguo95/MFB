@@ -386,17 +386,17 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
                 new_x = new_x_candidates[new_x_index]
 
-                if fid == 0 and self.parameter.input_distance_threshold_end_lf == 'adaptive_threshold':
+                if 0 in exploitation_scores_array[:, 0] and self.parameter.input_distance_threshold_end_lf == 'adaptive_threshold':
                     threshold_lf -= .05
 
-                if fid == 1 and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
+                if 1 in exploitation_scores_array[:, 0] and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
                     threshold -= .05
             else:
                 # Select candidate randomly if there are no acceptable candidates, and make note
                 logging.info(
-                    "job %d iteration %d / %d: No acceptable candidate with threshold %f. Selecting randomly." % (
+                    "job %d iteration %d / %d: No acceptable candidate with LF threshold %f / HF threshold %f. Selecting randomly." % (
                         jobnumber, iteration +
-                        1, self.parameter.iterations, self.parameter.input_distance_threshold
+                        1, self.parameter.iterations, self.parameter.input_distance_threshold_lf, self.parameter.input_distance_threshold
                     )
                 )
 
@@ -417,10 +417,10 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
                 new_x = new_x_candidates[new_x_index]
 
-                if fid == 0 and self.parameter.input_distance_threshold_end_lf == 'adaptive_threshold':
+                if 0 in exploitation_scores_array[:, 0] and self.parameter.input_distance_threshold_end_lf == 'adaptive_threshold':
                     threshold_lf += .05
 
-                if fid == 1 and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
+                if 1 in exploitation_scores_array[:, 0] and self.parameter.input_distance_threshold_end == 'adaptive_threshold':
                     threshold += .05
 
             if self.parameter.input_distance_threshold_end in ['fixed_threshold', 'adaptive_threshold']:
