@@ -181,7 +181,7 @@ def dataset_to_informed_surrogate(
             regression_covar_base_name_best_case=regression_covar_base_name_best_case,
             fix_name_value_list_best_case=fix_name_value_list_best_case,
             state_dict_trial=state_dict_trial,
-            mll_restarts=1,
+            mll_restarts=mll_restarts,
             test_input_data=test_input_data,
             test_output_data=test_output_data,
             r2_threshold=r2_threshold,
