@@ -216,6 +216,32 @@ class TorchGPRegressor(Regressor):
                     torch.zeros(1)
                 )
 
+                if hasattr(model, 'raw_noise_lf'):
+                    model.raw_noise_lf = torch.nn.Parameter(
+                        torch.nn.init.normal_(
+                            torch.zeros(1)
+                        )
+                    )
+
+                if hasattr(model, 'raw_noise_hf'):
+                    model.raw_noise_hf = torch.nn.Parameter(
+                        torch.nn.init.normal_(
+                            torch.zeros(1)
+                        )
+                    )
+
+                if hasattr(model, 'task_covar_module'):
+                    model.task_covar_module.raw_covar_factor = torch.nn.Parameter(
+                        torch.nn.init.normal_(
+                            torch.zeros(2, 1)
+                        )
+                    )
+                    model.task_covar_module.raw_var = torch.nn.Parameter(
+                        torch.nn.init.normal_(
+                            torch.zeros(2)
+                        )
+                    )
+
                 if hasattr(model, 'covar_module'):
                     model.covar_module.base_kernel.raw_lengthscale = torch.nn.Parameter(
                         torch.nn.init.normal_(
