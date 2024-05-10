@@ -570,11 +570,12 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 parameter=self.parameter.regressor_hyperparameters_sogpr
             )
 
-        # Train multi-fidelity GP regressor(s) to get surrogate(s)
-        if self.parameter.regressor.__name__ == 'MultitaskGPR':
-            surrogate_lf = regressor_lf.train()
-        else:
-            surrogate_lf = None
+        surrogate_lf = None
+        # # Train multi-fidelity GP regressor(s) to get surrogate(s)
+        # if self.parameter.regressor.__name__ == 'MultitaskGPR':
+        #     surrogate_lf = regressor_lf.train()
+        # else:
+        #     surrogate_lf = None
 
         mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
 
