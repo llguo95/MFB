@@ -595,7 +595,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         except:
             # Build and train (standard) regressor
             logging.info(
-                "job %d: bad state dictionary found. Reverting to standard regressor model parameters." % jobnumber
+                "job %d iteration %d / %d: bad state dictionary found. Reverting to standard regressor model parameters." % (
+                    jobnumber, iteration, self.parameter.iterations)
             )
             regressor = self.parameter.regressor(
                 train_data=self.train_data,
