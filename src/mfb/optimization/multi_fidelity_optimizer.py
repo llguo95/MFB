@@ -553,24 +553,23 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             for fidelity in range(len(self.train_data))
         ]
 
-        # Building the multi-output GP regressor
-        regressor = self.parameter.regressor(
-            # train_data=train_data,
-            train_data=self.train_data,
-            design=self.train_data[0].design,
-            parameter=self.parameter.regressor_hyperparameters,
-        )
+        # # Building the multi-output GP regressor
+        # regressor = self.parameter.regressor(
+        #     # train_data=train_data,
+        #     train_data=self.train_data,
+        #     design=self.train_data[0].design,
+        #     parameter=self.parameter.regressor_hyperparameters,
+        # )
 
-        if self.parameter.regressor.__name__ == 'MultitaskGPR':
-            # Build and train single-fidelity GP regressor on low fidelity
-            # in the case of multi-task GPR
-            regressor_lf = Sogpr(
-                train_data=self.train_data[0],
-                design=self.train_data[0].design,
-                parameter=self.parameter.regressor_hyperparameters_sogpr
-            )
+        # if self.parameter.regressor.__name__ == 'MultitaskGPR':
+        #     # Build and train single-fidelity GP regressor on low fidelity
+        #     # in the case of multi-task GPR
+        #     regressor_lf = Sogpr(
+        #         train_data=self.train_data[0],
+        #         design=self.train_data[0].design,
+        #         parameter=self.parameter.regressor_hyperparameters_sogpr
+        #     )
 
-        surrogate_lf = None
         # # Train multi-fidelity GP regressor(s) to get surrogate(s)
         # if self.parameter.regressor.__name__ == 'MultitaskGPR':
         #     surrogate_lf = regressor_lf.train()
@@ -697,6 +696,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
 
         # return new_x, new_obj, cost, fid, surrogate, surrogate_lf, acquisition, self.scalers
+        surrogate_lf = None
         return new_x, new_obj, cost, fid, surrogate, surrogate_lf, self.scalers
 
     def recommend(self, multifidelity_function):
