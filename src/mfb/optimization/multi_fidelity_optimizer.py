@@ -578,31 +578,31 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
 
-        try:
-            # Build and train regressor
-            regressor = self.parameter.regressor(
-                train_data=self.train_data,
-                design=self.train_data[0].design,
-                parameter=self.parameter.regressor_hyperparameters,
-            )
+        # try:
+        # Build and train regressor
+        regressor = self.parameter.regressor(
+            train_data=self.train_data,
+            design=self.train_data[0].design,
+            parameter=self.parameter.regressor_hyperparameters,
+        )
 
-            surrogate = regressor.train(
-                fix_name_value_list=fix_name_value_list,
-                state_dict=state_dict,
-                mll_restarts=mll_restarts,
-            )
-        except:
-            # Build and train (standard) regressor
-            logging.info(
-                "job %d iteration %d / %d: bad state dictionary found. Reverting to standard regressor model parameters." % (
-                    jobnumber, iteration, self.parameter.iterations)
-            )
-            regressor = self.parameter.regressor(
-                train_data=self.train_data,
-                design=self.train_data[0].design,
-            )
+        surrogate = regressor.train(
+            fix_name_value_list=fix_name_value_list,
+            state_dict=state_dict,
+            mll_restarts=mll_restarts,
+        )
+        # except:
+        #     # Build and train (standard) regressor
+        #     logging.info(
+        #         "job %d iteration %d / %d: bad state dictionary found. Reverting to standard regressor model parameters." % (
+        #             jobnumber, iteration + 1, self.parameter.iterations)
+        #     )
+        #     regressor = self.parameter.regressor(
+        #         train_data=self.train_data,
+        #         design=self.train_data[0].design,
+        #     )
 
-            surrogate = regressor.train()
+        #     surrogate = regressor.train()
 
         if self.parameter.save_r2:
             test_x = torch.tensor(self.test_data[1].get_input_data().values)
