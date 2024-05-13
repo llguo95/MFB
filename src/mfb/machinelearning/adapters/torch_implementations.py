@@ -7,11 +7,12 @@
 # Standard
 import copy
 from dataclasses import dataclass
+import logging
 from typing import Any, List
 
 # Third-party
 import gpytorch
-from mfb.utils import rgetattr
+from mfb.utils import rgetattr, rsetattr
 import torch
 from f3dasm.design import ExperimentData
 
@@ -209,6 +210,7 @@ class TorchGPRegressor(Regressor):
         new_state_dict = copy.deepcopy(model.state_dict())
 
         for i_restart in range(mll_restarts):
+            # print('Likelihood opt. attempt %d' % (i_restart + 1))
             if state_dict is not None and i_restart == 0:
                 model.load_state_dict(state_dict)
             else:
@@ -291,19 +293,33 @@ class TorchGPRegressor(Regressor):
                 else:
                     train_y = self.train_y.clone()
 
-                current_state_dict = model.state_dict()
+                current_state_dict = copy.deepcopy(model.state_dict())
                 for key, value in current_state_dict.items():
-                    if value.isnan().item():
-                        current_state_dict[key] = torch.nn.init.normal_(
+                    # if key == 'covar_module.base_kernel.raw_lengthscale' and i % 20 == 0:
+                    #     value *= torch.nan
+                    if value.isnan().any().item():
+                        # current_state_dict[key] = torch.nn.init.normal_(
+                        new_value = torch.nn.init.normal_(
                             current_state_dict[key])
-                model.load_state_dict(current_state_dict)
+                        logging.error(
+                            'Likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %f.' % (i_restart + 1, i + 1, self.parameter.training_iter, key, new_value))
+                        rsetattr(model, key, torch.nn.Parameter(new_value))
+                # model.load_state_dict(current_state_dict)
+                try:
+                    loss = -mll(output, train_y)
+                    loss.backward()
+                except:
+                    logging.error(
+                        "Likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (i_restart + 1, i + 1, self.parameter.training_iter))
+                    pass
 
-                loss = -mll(output, train_y)
                 if loss < best_loss:
+                    # print('%d / %d: %f' %
+                    #       (i + 1, self.parameter.training_iter, loss.item()))
                     best_loss = loss
                     new_state_dict = copy.deepcopy(model.state_dict())
+                    # print(new_state_dict)
 
-                loss.backward()
                 if self.parameter.verbose_training:
                     # Print training info
                     print()
