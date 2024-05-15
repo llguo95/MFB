@@ -438,7 +438,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             input_data_values = fidelity_data.get_input_data().values
             output_data_values = fidelity_data.get_output_data().values
 
-            n_test = len(input_data_values) // fidelity_n_splits
+            n_test = max(2, len(input_data_values) // fidelity_n_splits)
             train_input_data_values = input_data_values[n_test:]
             train_output_data_values = output_data_values[n_test:]
             train_data = f3dasm.ExperimentData(design=fidelity_data.design)
@@ -798,11 +798,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         cumulative_cost = 0
 
         if self.parameter.save_r2:
-            n_splits = [
-                min(5, len(self.data[0]) // 2),
-                min(5, len(self.data[1]) // 2)
-            ]
-            self._test_train_split(n_splits=n_splits,)
+            self._test_train_split()
         else:
             self.train_data = self.data
 
