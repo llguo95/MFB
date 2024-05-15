@@ -311,11 +311,10 @@ class TorchGPRegressor(Regressor):
                 except:
                     logging.error(
                         "Likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (i_restart + 1, i + 1, self.parameter.training_iter))
-                    pass
 
                 if loss < best_loss:
-                    # print('%d / %d: %f' %
-                    #       (i + 1, self.parameter.training_iter, loss.item()))
+                    # print('Att. %d, %d / %d: %f' %
+                    #       (i_restart + 1, i + 1, self.parameter.training_iter, loss.item()))
                     best_loss = loss
                     new_state_dict = copy.deepcopy(model.state_dict())
                     # print(new_state_dict)
@@ -351,6 +350,10 @@ class TorchGPRegressor(Regressor):
                                                                   model.covar_module_list[k].outputscale.item()))
                     print("loss                 = %.3f" % loss.item())
                 optimizer.step()
+
+            # Return to evaluation mode
+            model.eval()
+            model.likelihood.eval()
 
         model.load_state_dict(new_state_dict)
 
