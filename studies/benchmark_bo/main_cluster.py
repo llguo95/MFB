@@ -100,7 +100,14 @@ def main(config):
              (df_input_filter9.input.regression_gp_initialization == "True") &
              (df_input_filter9.input.regression_covar_base_name == "RBFKernel"))
         ].reset_index(drop=True)
-        data.add(data=df_input_filter10)
+        df_input_filter14 = df_input_filter10.loc[
+            ((df_input_filter10.input.optimization_input_distance_threshold == "no_threshold") &
+             (df_input_filter10.input.optimization_input_distance_threshold_lf == "no_threshold")) |
+            ((df_input_filter10.input.optimization_input_distance_threshold != "no_threshold") &
+             (df_input_filter10.input.optimization_input_distance_threshold_lf != "no_threshold"))
+        ].reset_index(drop=True)
+
+        data.add(data=df_input_filter14)
 
         # Save input data
         input_data = data.get_input_data()

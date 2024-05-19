@@ -63,8 +63,8 @@ aug_type_categories: [
 
 aug_coefficient_categories: [
   # "0.1",
-  # "0.9",
-  "1.0",
+  "0.8",
+  # "1.0",
 ]
 
 hf_aug_coefficient_categories: [
@@ -74,15 +74,16 @@ hf_aug_coefficient_categories: [
 ]
 
 lf_cost_categories: [
-  # "0.2",
+  "0.2",
   # "0.7",
-  "1.0"
+  # "1.0"
 ]
 
 data_initial_doe_size_hf_categories: [
   # "8",
   # "16",
-  "64",
+  "32",
+  # "64",
   # "128",
   # "256",
 ]
@@ -97,9 +98,9 @@ regression_seed_categories : [
 ]
 
 regression_type_categories: [
-  "Sogpr",
-  # "Cokgj",
-  # "MultitaskGPR",
+  # "Sogpr",
+  "Cokgj",
+  "MultitaskGPR",
   # "Cokgd",
 ]
 
@@ -149,7 +150,8 @@ optimization_acquisition_beta_categories: [
 
 optimization_iterations_categories: [
   # "30",
-  "750",
+  # "750",
+  "1000",
 ]
 
 optimization_budget_categories: [
@@ -173,12 +175,12 @@ optimization_input_distance_threshold_end_categories: [
 
 optimization_input_distance_threshold_lf_categories: [
   "no_threshold",
-  # "0.15",
+  "0.15",
 ]
 
 optimization_input_distance_threshold_end_lf_categories: [
-  "fixed_threshold",
-  # "adaptive_threshold",
+  # "fixed_threshold",
+  "adaptive_threshold",
   # "1.5",
 ]
 
