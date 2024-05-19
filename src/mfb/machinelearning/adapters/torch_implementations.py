@@ -282,6 +282,8 @@ class TorchGPRegressor(Regressor):
             mll = gpytorch.mlls.ExactMarginalLogLikelihood(
                 model.likelihood, model)
 
+            pd_displayed = False
+
             for i in range(self.parameter.training_iter):
                 # Zero gradients from previous iteration
                 optimizer.zero_grad()
@@ -309,8 +311,10 @@ class TorchGPRegressor(Regressor):
                     loss = -mll(output, train_y)
                     loss.backward()
                 except:
-                    logging.error(
-                        "Likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (i_restart + 1, i + 1, self.parameter.training_iter))
+                    if not pd_displayed:
+                        pd_displayed = True
+                        logging.error(
+                            "Likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (i_restart + 1, i + 1, self.parameter.training_iter))
 
                 if loss < best_loss:
                     # print('Att. %d, %d / %d: %f' %

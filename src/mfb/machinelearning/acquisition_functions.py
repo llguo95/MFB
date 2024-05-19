@@ -845,7 +845,7 @@ class VFProbabilityOfImprovement():
 
         std_high = variance_high.abs().sqrt()
         u = _scaled_improvement(mean_high, std_high,
-                                self.best_f[1], self.maximize)
+                                self.best_f[-1], self.maximize)
 
         if self.log:
             raw_pi = botorch.acquisition.analytic.log_Phi(u)
