@@ -756,13 +756,6 @@ class VFExpectedImprovement():
             observed_pred_high = self.model(
                 [torch.empty(0, X.shape[-1]), X])
 
-            # # Predictive distribution for low-fidelity model
-            # if self.model_lf is None:
-            #     observed_pred_low = self.model(
-            #         [X, torch.empty(0, X.shape[-1])])
-            # else:
-            #     observed_pred_low = self.model_lf(X.to(torch.float32))
-
         mean_high = observed_pred_high.mean
         # mean_low = observed_pred_low.mean
         variance_high = observed_pred_high.variance
@@ -775,7 +768,7 @@ class VFExpectedImprovement():
             sigma = torch.sqrt(variance_low + variance_high)
             CR = 1.
 
-        u = (mean_high - self.best_f[fid]) / sigma
+        u = (mean_high - self.best_f[-1]) / sigma
         if not self.maximize:
             u = -u
 
@@ -852,7 +845,7 @@ class VFProbabilityOfImprovement():
 
         std_high = variance_high.abs().sqrt()
         u = _scaled_improvement(mean_high, std_high,
-                                self.best_f[fid], self.maximize)
+                                self.best_f[1], self.maximize)
 
         if self.log:
             raw_pi = botorch.acquisition.analytic.log_Phi(u)
