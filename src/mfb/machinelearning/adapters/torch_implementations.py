@@ -311,6 +311,7 @@ class TorchGPRegressor(Regressor):
                     loss = -mll(output, train_y)
                     loss.backward()
                 except:
+                    loss = torch.inf
                     if not pd_displayed:
                         pd_displayed = True
                         logging.error(
