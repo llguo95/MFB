@@ -479,10 +479,19 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     jobnumber, self.n_check))
                 self.n_check = int(self.n_check * 1.5)
                 self.state_dict_path, state_dict = dataset_to_informed_surrogate(
+                    regression_input_data=[fidelity_train_data.get_input_data(
+                    ).values for fidelity_train_data in self.train_data],
+                    regression_output_data=[fidelity_train_data.get_output_data(
+                    ).values for fidelity_train_data in self.train_data],
+                    test_input_data=[fidelity_test_data.get_input_data(
+                    ).values for fidelity_test_data in self.test_data],
+                    test_output_data=[
+                        fidelity_test_data.get_output_data().values for fidelity_test_data in self.test_data],
                     regression_type=self.parameter.regressor.__name__,
                     path=self.path,
                     data_bounds=samples_bounds,
                     mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
+                    jobnumber=jobnumber,
                     n_splits=[
                         min(5, len(self.train_data[0]) // 2),
                         min(5, len(self.train_data[1]) // 2)

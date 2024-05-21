@@ -535,11 +535,19 @@ def obtain_surrogate_statistics(
                 else:
                     train_index = train_index_hf
                     test_index = test_index_hf
-                regression_train_input = fidelity_input_data[train_index]
-                regression_train_output = fidelity_output_data[train_index]
 
-                regression_test_input = fidelity_input_data[test_index]
-                regression_test_output = fidelity_output_data[test_index]
+                if test_input_data is not None:
+                    regression_train_input = fidelity_input_data
+                    regression_train_output = fidelity_output_data
+
+                    regression_test_input = test_input_data[fidelity]
+                    regression_test_output = test_output_data[fidelity]
+                else:
+                    regression_train_input = fidelity_input_data[train_index]
+                    regression_train_output = fidelity_output_data[train_index]
+
+                    regression_test_input = fidelity_input_data[test_index]
+                    regression_test_output = fidelity_output_data[test_index]
 
                 fidelity_train_data = f3dasm.ExperimentData(
                     design=data_parameter_domain)
