@@ -17,6 +17,7 @@ def benchmark_bo_function(
     data_initial_regional: bool = False,
     visualize_iteration: bool = False,
     verbose_training: bool = False,
+    nested_data: bool = True,
 ):
 
     #######################
@@ -275,13 +276,20 @@ def benchmark_bo_function(
 
     optimization_fidelity_initial_does = []
     if data_analytic:
-        for fidelity_function, numsamples in zip(
-            fidelity_functions,
-            [data_initial_doe_size_lf, data_initial_doe_size_hf]
-        ):
-            sampler = mfb.sampling.SobolSequence_torch(
-                design=data_parameter_domain, seed=data_seed
+        for fidelity, (fidelity_function, numsamples) in enumerate(
+            zip(
+                fidelity_functions,
+                [data_initial_doe_size_lf, data_initial_doe_size_hf]
             )
+        ):
+            if fidelity == 0 and not nested_data:
+                sampler = mfb.sampling.SobolSequence_torch(
+                    design=data_parameter_domain, seed=data_seed + 1
+                )
+            else:
+                sampler = mfb.sampling.SobolSequence_torch(
+                    design=data_parameter_domain, seed=data_seed
+                )
             samples = sampler.get_samples(numsamples=numsamples)
             samples_output = fidelity_function(samples.get_input_data())
             samples.add_output(output=samples_output)
@@ -501,6 +509,7 @@ if __name__ == "__main__":
         # data_initial_regional=True,
         # visualize_iteration=True,
         # verbose_training=True,
+        # nested_data=False,
     )
     # logging.info(design.output_data)
 
