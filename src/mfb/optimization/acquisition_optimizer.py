@@ -43,7 +43,17 @@ class Acquisition_Parameters():
     acq_restarts: int = 1
 
 
-def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='LBFGS', acq_restarts=1, acq_opt_iterations=100):
+def optimize_acquisition(
+        acq_f,
+        function,
+        dimensionality=None,
+        optimizer_type='LBFGS',
+        acq_restarts=1,
+        acq_opt_iterations=100,
+        jobnumber=0,
+        iteration=0,
+        iterations=0,
+):
     """Method to optimize an acquisition function over a given domain.
 
     Args:
@@ -88,7 +98,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
             loss.backward()
             return loss
 
-        for _ in range(acq_opt_iterations):
+        for acq_opt_i in range(acq_opt_iterations):
             # Take a step defined within the closure
             optimizer.step(closure=closure)
 
@@ -104,6 +114,12 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
                 x0_max = x0.clone()
                 # print(x0_max.tolist(), loss_max.item())
 
+        if loss_max == -torch.inf:
+            logging.error(
+                "job %d iteration %d / %d acquisition attempt %d Failed to optimize acquisition function." (
+                    jobnumber, iteration + 1, iterations, acq_opt_i + 1)
+            )
+
         if loss_max > acq_val:
             # For each trial, record the incumbent if any
             acq_val = loss_max.clone()
@@ -112,7 +128,7 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
     # Return the best value found across all trials and iterations
     if new_x is None:
         logging.error(
-            "Failed to optimize acquisition function. Selecting random design candidate.")
+            "job %d iteration %d / %d All acquisition attempts failed. Selecting random design candidate." % (jobnumber, iteration + 1, iterations))
         new_x = np.random.rand(1, dimensionality)
         acq_val = -np.inf
     else:
@@ -123,7 +139,14 @@ def optimize_acquisition(acq_f, function, dimensionality=None, optimizer_type='L
 
 
 def optimize_multifidelity_acquisition(
-        multifidelity_acq_f, multifidelity_function, dimensionality, optimizer_type, acq_opt_iterations=100
+        multifidelity_acq_f,
+        multifidelity_function,
+        dimensionality,
+        optimizer_type,
+        acq_opt_iterations=100,
+        jobnumber=0,
+        iteration=0,
+        iterations=0,
 ):
     """Method to optimize a multi-fidelity acquisition function per fidelity.
 
@@ -156,6 +179,9 @@ def optimize_multifidelity_acquisition(
             dimensionality=dimensionality,
             optimizer_type=optimizer_type,
             acq_opt_iterations=acq_opt_iterations,
+            jobnumber=jobnumber,
+            iteration=iteration,
+            iterations=iterations,
         )
 
         # Collect candidate inputs and corresponding acquisition values

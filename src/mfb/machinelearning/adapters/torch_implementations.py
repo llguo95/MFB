@@ -156,6 +156,9 @@ class TorchGPRegressor(Regressor):
         fix_name_value_list: list = [],
         state_dict: Any = None,
         mll_restarts: int = 1,
+        jobnumber=0,
+        outer_iteration=0,
+        outer_iterations=0,
     ) -> Surrogate:
         """Trains the PyTorch Gaussian process.
 
@@ -304,7 +307,7 @@ class TorchGPRegressor(Regressor):
                         new_value = torch.nn.init.normal_(
                             current_state_dict[key])
                         logging.error(
-                            'Likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
+                            'job %d iteration %d / %d likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
                         rsetattr(model, key, torch.nn.Parameter(new_value))
                 # model.load_state_dict(current_state_dict)
                 try:
@@ -315,7 +318,7 @@ class TorchGPRegressor(Regressor):
                     if not pd_displayed:
                         pd_displayed = True
                         logging.error(
-                            "Likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (i_restart + 1, i + 1, self.parameter.training_iter))
+                            "job %d iteration %d / %d likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter))
 
                 if loss < best_loss:
                     # print('Att. %d, %d / %d: %f' %

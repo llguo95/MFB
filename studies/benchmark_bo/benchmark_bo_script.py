@@ -18,6 +18,7 @@ def benchmark_bo_function(
     visualize_iteration: bool = False,
     verbose_training: bool = False,
     nested_data: bool = True,
+    verbose_outer_loop: bool = False,
 ):
 
     #######################
@@ -398,6 +399,7 @@ def benchmark_bo_function(
             save_r2=save_r2,
             gp_initialization=regression_gp_initialization,
             acq_opt_iterations=optimization_acq_opt_iterations,
+            verbose_outer_loop=verbose_outer_loop,
         )
 
     #######################
@@ -510,6 +512,7 @@ if __name__ == "__main__":
         # visualize_iteration=True,
         # verbose_training=True,
         # nested_data=False,
+        verbose_outer_loop=True,
     )
     # logging.info(design.output_data)
 

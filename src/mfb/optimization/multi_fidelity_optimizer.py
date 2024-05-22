@@ -68,6 +68,7 @@ class MFBayesianOptimizationTorch_Parameters(
     input_distance_threshold: float = 'no_threshold'
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
+    verbose_outer_loop: bool = False
 
 
 @dataclass
@@ -249,6 +250,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 dimensionality=self.dimensionality,
                 optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                 acq_opt_iterations=self.parameter.acq_opt_iterations,
+                jobnumber=jobnumber,
+                iteration=iteration,
+                iterations=self.parameter.iterations,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -302,6 +306,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     dimensionality=self.dimensionality,
                     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                     acq_opt_iterations=self.parameter.acq_opt_iterations,
+                    jobnumber=jobnumber,
+                    iteration=iteration,
+                    iterations=self.parameter.iterations,
                 )
                 new_x_candidates.append(new_x)
 
@@ -475,8 +482,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         # Initialize Gaussian process
         if self.parameter.gp_initialization:
             if int(np.sum([len(fidelity_data) for fidelity_data in self.train_data])) == self.n_check:
-                logging.info('job %d: initializing GP (total of %d training data points).' % (
-                    jobnumber, self.n_check))
+                logging.info('job %d iteration %d / %d initializing GP (total of %d training data points).' % (
+                    jobnumber, iteration, self.parameter.iterations, self.n_check))
                 self.n_check = int(self.n_check * 1.5)
                 self.state_dict_path, state_dict = dataset_to_informed_surrogate(
                     regression_input_data=[fidelity_train_data.get_input_data(
@@ -821,16 +828,21 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         start = time.time()
         for i in range(iterations):
 
-            print()
-            logging.info("job %d iteration %d / %d" %
-                         (jobnumber, i + 1, iterations))
+            if self.parameter.verbose_outer_loop:
+                print()
+                logging.info("job %d iteration %d / %d" %
+                             (jobnumber, i + 1, iterations))
+            if i == 0 and not self.parameter.verbose_outer_loop:
+                logging.info("job %d initiated with %d iterations and %d budget." %
+                             (jobnumber, iterations, budget))
 
             # Check if budget has been exceeded
             if cumulative_cost < budget:
 
-                print()
-                logging.info("job %d cumulative cost %f / %f" %
-                             (jobnumber, cumulative_cost, budget))
+                if self.parameter.verbose_outer_loop:
+                    print()
+                    logging.info("job %d cumulative cost %f / %f" %
+                                 (jobnumber, cumulative_cost, budget))
 
                 self._update_selection()
 
@@ -863,7 +875,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # Perform actions based on new optimum found
                 if bool(flip * float(y) > flip * opt_val):
                     logging.info(
-                        'job %d: new optimum found (fid. = %d).' % (jobnumber, fid))
+                        'job %d iteration %d / %d New optimum found (fid. = %d).' % (jobnumber, i + 1, iterations, fid))
 
                     self._improvement_selection()
 
@@ -888,12 +900,12 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             else:
                 # Stop optimizing when budget has been exceeded
                 logging.info(
-                    "job %d Cumulative cost has exceeded budget." % jobnumber)
+                    "job %d iteration %d / %d Cumulative cost has exceeded budget." % (jobnumber, i + 1, iterations))
                 break
 
         if cumulative_cost < budget:
             logging.info(
-                "job %d Max. no. of iterations reached." % jobnumber)
+                "job %d cumulative cost %f / %f Max. no. of iterations reached." % (jobnumber, cumulative_cost, budget))
 
         # Recommend a high-fidelity design parameter and objective value
         x_rec, y_rec = self.recommend(multifidelity_function)
