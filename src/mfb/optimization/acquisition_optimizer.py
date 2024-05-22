@@ -116,7 +116,7 @@ def optimize_acquisition(
 
         if loss_max == -torch.inf:
             logging.error(
-                "job %d iteration %d / %d acquisition attempt %d Failed to optimize acquisition function." (
+                "job %d iteration %d / %d acquisition attempt %d Failed to optimize acquisition function." % (
                     jobnumber, iteration + 1, iterations, acq_opt_i + 1)
             )
 
