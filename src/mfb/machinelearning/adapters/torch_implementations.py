@@ -297,14 +297,14 @@ class TorchGPRegressor(Regressor):
 
                 current_state_dict = copy.deepcopy(model.state_dict())
                 for key, value in current_state_dict.items():
-                    # if key == 'covar_module.base_kernel.raw_lengthscale' and i % 20 == 0:
+                    # if key == 'task_covar_module.raw_var' and i % 20 == 0:
                     #     value *= torch.nan
                     if value.isnan().any().item():
                         # current_state_dict[key] = torch.nn.init.normal_(
                         new_value = torch.nn.init.normal_(
                             current_state_dict[key])
                         logging.error(
-                            'Likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %f.' % (i_restart + 1, i + 1, self.parameter.training_iter, key, new_value))
+                            'Likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
                         rsetattr(model, key, torch.nn.Parameter(new_value))
                 # model.load_state_dict(current_state_dict)
                 try:
