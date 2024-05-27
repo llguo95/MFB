@@ -886,7 +886,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # Perform actions based on new optimum found
                 if bool(flip * float(y) > flip * opt_val):
                     logging.info(
-                        'job %d iteration %d / %d New optimum found (fid. = %d).' % (jobnumber, i + 1, iterations, fid))
+                        'job %d iteration %d / %d New optimum found (fid. = %d) x = %s, y = %s.' % (jobnumber, i + 1, iterations, fid, x.tolist(), y.item()))
 
                     self._improvement_selection()
 
