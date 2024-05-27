@@ -17,6 +17,7 @@ def benchmark_bo_function(
     data_initial_regional: bool = False,
     visualize_iteration: bool = False,
     verbose_training: bool = False,
+    verbose_acquisition: bool = False,
     nested_data: bool = True,
     verbose_outer_loop: bool = False,
 ):
