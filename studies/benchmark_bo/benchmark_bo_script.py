@@ -79,6 +79,9 @@ def benchmark_bo_function(
     optimization_acq_restarts = design.get(
         'optimization_acq_restarts'
     )
+    optimization_acq_fidelity_terms = design.get(
+        'optimization_acq_fidelity_terms'
+    )
     optimization_gpi_r2_threshold = design.get(
         'optimization_gpi_r2_threshold'
     )
@@ -190,6 +193,8 @@ def benchmark_bo_function(
         optimizer_type=optimization_acq_optimizer_type,
         acq_restarts=optimization_acq_restarts,
         log=acquisition_log,
+        verbose_acquisition=verbose_acquisition,
+        fidelity_terms=optimization_acq_fidelity_terms,
     )
 
     if optimization_acquisition_type == 'MeanStdAcqCombination':
@@ -484,6 +489,7 @@ if __name__ == "__main__":
             # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': 2.0,
+            'optimization_acq_fidelity_terms': 'CR_corr',
             # optimization_hyperparameter_selection values: fixed (cannot be combined with adaptive acq), multinomial, random, scheduling
             # 'optimization_hyperparameter_selection': 'multinomial',
             # 'optimization_hyperparameter_selection': 'random',
