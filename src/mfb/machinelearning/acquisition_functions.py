@@ -717,6 +717,7 @@ class VFExpectedImprovement():
         var=None,
         best_f: Union[float, torch.Tensor] = None,
         log=False,
+        fidelity_terms='CR_corr',
         **kwargs,
     ) -> None:
         self.maximize = maximize
@@ -729,6 +730,7 @@ class VFExpectedImprovement():
         self.model_lf = model_lf
         self.best_f = best_f
         self.log = log
+        self.fidelity_terms = fidelity_terms
 
     def __call__(self, X: torch.Tensor, fid: int) -> torch.Tensor:
         r"""Evaluate Expected Improvement on the candidate set X.
@@ -755,25 +757,45 @@ class VFExpectedImprovement():
             # Predictive distribution for high-fidelity model
             observed_pred_high = self.model(
                 [torch.empty(0, X.shape[-1]), X])
+            observed_pred_low = self.model(
+                [X, torch.empty(0, X.shape[-1])])
 
         mean_high = observed_pred_high.mean
-        # mean_low = observed_pred_low.mean
         variance_high = observed_pred_high.variance
-        variance_low = observed_pred_high.variance
+        mean_low = observed_pred_low.mean
+        variance_low = observed_pred_low.variance
 
         if fid == 0:
-            sigma = torch.sqrt(variance_low)
-            CR = self.cr
+            # sigma = torch.sqrt(variance_low)
+            sigma = observed_pred_low.stddev.abs()
+            CR = torch.tensor(self.cr)
+            # torch.manual_seed(123)
+            mean_samples_high = observed_pred_high.sample(torch.Size([500]))
+            if mean_samples_high.isnan().any().item():
+                mean_samples_high = observed_pred_high.mean * \
+                    torch.ones(mean_samples_high.shape) + \
+                    torch.randn(mean_samples_high.shape) * 1e-3
+            mean_samples_low = observed_pred_low.sample(torch.Size([500]))
+            cross_fidelity_covariance = torch.mean(
+                (mean_samples_high - mean_high)
+                * (mean_samples_low - mean_low)
+            )
+            cross_fidelity_abs_correlation = cross_fidelity_covariance.abs(
+            ) / torch.sqrt(variance_high.abs() * variance_low.abs())
+            print(cross_fidelity_abs_correlation.item())
         else:
-            sigma = torch.sqrt(variance_low + variance_high)
-            CR = 1.
+            # sigma = torch.sqrt(variance_low + variance_high)
+            sigma = observed_pred_high.stddev.abs()
+            CR = torch.tensor(1.)
+            cross_fidelity_abs_correlation = torch.tensor(1.)
 
         u = (mean_high - self.best_f[-1]) / sigma
         if not self.maximize:
             u = -u
 
         if self.log:
-            ei = botorch.acquisition.analytic._log_ei_helper(u) + sigma.log()
+            ei = botorch.acquisition.analytic._log_ei_helper(u)
+            # + sigma.log()
         else:
             normal = torch.distributions.Normal(
                 torch.zeros_like(u), torch.ones_like(u))
@@ -781,7 +803,18 @@ class VFExpectedImprovement():
             updf = torch.exp(normal.log_prob(u))
             ei = sigma * (updf + u * ucdf)
 
-        res = ei * CR
+        res = ei
+
+        if self.log:
+            if self.fidelity_terms == 'CR':
+                res = ei + CR.log()
+            elif self.fidelity_terms == 'CR_corr':
+                res = ei + CR.log() + cross_fidelity_abs_correlation.log()
+        else:
+            if self.fidelity_terms == 'CR':
+                res = ei * CR
+            elif self.fidelity_terms == 'CR_corr':
+                res = ei * CR * cross_fidelity_abs_correlation
 
         return res
 
@@ -798,6 +831,7 @@ class VFProbabilityOfImprovement():
         var=None,
         best_f: Union[float, torch.Tensor] = None,
         log=False,
+        fidelity_terms='CR_corr',
         **kwargs,
     ) -> None:
         self.maximize = maximize
@@ -810,6 +844,7 @@ class VFProbabilityOfImprovement():
         self.model_lf = model_lf
         self.best_f = best_f
         self.log = log
+        self.fidelity_terms = fidelity_terms
 
     def __call__(self, X: torch.Tensor, fid: int) -> torch.Tensor:
         r"""Evaluate the Probability of Improvement on the candidate set X.
@@ -843,19 +878,15 @@ class VFProbabilityOfImprovement():
         variance_low = observed_pred_low.variance
         variance_high = observed_pred_high.variance
 
-        std_high = variance_high.abs().sqrt()
-        u = _scaled_improvement(mean_high, std_high,
-                                self.best_f[-1], self.maximize)
-
-        if self.log:
-            raw_pi = botorch.acquisition.analytic.log_Phi(u)
-        else:
-            raw_pi = Phi(u)
-
         if fid == 0:
+            sigma = observed_pred_low.stddev.abs()
             CR = torch.tensor(self.cr)
-            torch.manual_seed(123)
+            # torch.manual_seed(123)
             mean_samples_high = observed_pred_high.sample(torch.Size([500]))
+            if mean_samples_high.isnan().any().item():
+                mean_samples_high = observed_pred_high.mean * \
+                    torch.ones(mean_samples_high.shape) + \
+                    torch.randn(mean_samples_high.shape) * 1e-3
             mean_samples_low = observed_pred_low.sample(torch.Size([500]))
             cross_fidelity_covariance = torch.mean(
                 (mean_samples_high - mean_high)
@@ -863,18 +894,36 @@ class VFProbabilityOfImprovement():
             )
             cross_fidelity_abs_correlation = cross_fidelity_covariance.abs() / \
                 torch.sqrt(variance_high.abs() * variance_low.abs())
-
-            # print("low-fidelity contribution",
-            #       cross_fidelity_abs_correlation * CR)
-
         else:
+            sigma = observed_pred_high.stddev.abs()
             CR = torch.tensor(1.)
             cross_fidelity_abs_correlation = torch.tensor(1.)
 
+        u = (mean_high - self.best_f[-1]) / sigma
+        if not self.maximize:
+            u = -u
+
+        # std_high = variance_high.abs().sqrt()
+        # u = _scaled_improvement(mean_high, std_high,
+        #                         self.best_f[-1], self.maximize)
+
         if self.log:
-            res = raw_pi + cross_fidelity_abs_correlation.log() + CR.log()
+            raw_pi = botorch.acquisition.analytic.log_Phi(u)
         else:
-            res = raw_pi * cross_fidelity_abs_correlation * CR
+            raw_pi = Phi(u)
+
+        res = raw_pi
+
+        if self.log:
+            if self.fidelity_terms == 'CR':
+                res = raw_pi + CR.log()
+            elif self.fidelity_terms == 'CR_corr':
+                res = raw_pi + CR.log() + cross_fidelity_abs_correlation.log()
+        else:
+            if self.fidelity_terms == 'CR':
+                res = raw_pi * CR
+            elif self.fidelity_terms == 'CR_corr':
+                res = raw_pi * CR * cross_fidelity_abs_correlation
 
         return res
 
@@ -976,38 +1025,38 @@ class VFImprovementInterpolation():
         return float(interpolation_weight)
 
 
-def logerfcx_1d(x):
-    if x < 0:
-        y = torch.log(torch.erfc(x))
-    else:
-        y = torch.log(torch.special.erfcx(x))
-    return y
+# def logerfcx_1d(x):
+#     if x < 0:
+#         y = torch.log(torch.erfc(x))
+#     else:
+#         y = torch.log(torch.special.erfcx(x))
+#     return y
 
 
-def log1mexp_1d(x):
-    if x > -torch.log(torch.tensor(2)):
-        y = torch.log(-torch.expm1(x))
-    else:
-        y = torch.log1p(-torch.exp(x))
-    return y
+# def log1mexp_1d(x):
+#     if x > -torch.log(torch.tensor(2)):
+#         y = torch.log(-torch.expm1(x))
+#     else:
+#         y = torch.log1p(-torch.exp(x))
+#     return y
 
 
-def logh_1d(z):
-    dist = torch.distributions.normal.Normal(0, 1)
-    if z > -1:
-        y = torch.log(torch.exp(dist.log_prob(z)) + z * dist.cdf(z))
-    else:
-        y = -z * z / 2 - torch.log(torch.tensor(2 * torch.pi)) / 2 + log1mexp_1d(
-            logerfcx_1d(-z / torch.sqrt(torch.tensor(2))) * torch.abs(z) +
-            torch.log(torch.tensor(torch.pi / 2)) / 2
-        )
-    return y
+# def logh_1d(z):
+#     dist = torch.distributions.normal.Normal(0, 1)
+#     if z > -1:
+#         y = torch.log(torch.exp(dist.log_prob(z)) + z * dist.cdf(z))
+#     else:
+#         y = -z * z / 2 - torch.log(torch.tensor(2 * torch.pi)) / 2 + log1mexp_1d(
+#             logerfcx_1d(-z / torch.sqrt(torch.tensor(2))) * torch.abs(z) +
+#             torch.log(torch.tensor(torch.pi / 2)) / 2
+#         )
+#     return y
 
 
-def logh(x):
-    if len(x.shape) == 1:
-        y = logh_1d(x)
-    else:
-        y = torch.stack([logh_1d(xi) for xi in x.flatten()])
-        # y = np.apply_along_axis(func1d=logh_1d, axis=1, arr=x)
-    return y
+# def logh(x):
+#     if len(x.shape) == 1:
+#         y = logh_1d(x)
+#     else:
+#         y = torch.stack([logh_1d(xi) for xi in x.flatten()])
+#         # y = np.apply_along_axis(func1d=logh_1d, axis=1, arr=x)
+#     return y
