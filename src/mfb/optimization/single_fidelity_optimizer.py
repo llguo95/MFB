@@ -477,7 +477,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 surrogate = regressor.train(
                     fix_name_value_list=fix_name_value_list,
                     state_dict=state_dict,
-                    mll_restarts=mll_restarts
+                    mll_restarts=mll_restarts,
+                    jobnumber=jobnumber,
+                    outer_iteration=iteration,
+                    outer_iterations=self.parameter.iterations,
                 )
 
             surrogate_list.append(surrogate)
@@ -497,6 +500,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     fix_name_value_list=fix_name_value_list,
                     state_dict=state_dict,
                     mll_restarts=mll_restarts,
+                    jobnumber=jobnumber,
+                    outer_iteration=iteration,
+                    outer_iterations=self.parameter.iterations,
                 )
             except:
                 # Build and train (standard) regressor
@@ -508,7 +514,11 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     design=self.train_data.design,
                 )
 
-                surrogate = regressor.train()
+                surrogate = regressor.train(
+                    jobnumber=jobnumber,
+                    outer_iteration=iteration,
+                    outer_iterations=self.parameter.iterations,
+                )
 
             if self.parameter.save_r2:
                 test_x = torch.tensor(self.test_data.get_input_data().values)
