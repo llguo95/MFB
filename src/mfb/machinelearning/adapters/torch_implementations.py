@@ -285,8 +285,6 @@ class TorchGPRegressor(Regressor):
             mll = gpytorch.mlls.ExactMarginalLogLikelihood(
                 model.likelihood, model)
 
-            pd_displayed = False
-
             for i in range(self.parameter.training_iter):
                 # Zero gradients from previous iteration
                 optimizer.zero_grad()
@@ -307,18 +305,17 @@ class TorchGPRegressor(Regressor):
                         new_value = torch.nn.init.normal_(
                             current_state_dict[key])
                         logging.error(
-                            'job %d iteration %d / %d likelihood optimization attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
+                            'job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
                         rsetattr(model, key, torch.nn.Parameter(new_value))
                 # model.load_state_dict(current_state_dict)
+
                 try:
                     loss = -mll(output, train_y)
                     loss.backward()
                 except:
-                    loss = torch.inf
-                    if not pd_displayed:
-                        pd_displayed = True
-                        logging.error(
-                            "job %d iteration %d / %d likelihood optimization attempt %d iteration %d / %d: Loss could not be calculated, likely due to covariance matrix that is not p.d. Reusing incumbent loss value." % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter))
+                    logging.error(
+                        "job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: LL could not be calculated, likely due to covariance matrix that is not p.d. Abandoning training attempt." % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter))
+                    break
 
                 if loss < best_loss:
                     # print('Att. %d, %d / %d: %f' %
@@ -327,36 +324,40 @@ class TorchGPRegressor(Regressor):
                     new_state_dict = copy.deepcopy(model.state_dict())
                     # print(new_state_dict)
 
-                if self.parameter.verbose_training:
-                    # Print training info
-                    print()
-                    print('Optimizing likelhood: iteration %d/%d' %
-                          (i + 1, self.parameter.training_iter))
-                    print('noise (total)        = %f' %
-                          model.likelihood.noise.item())
-                    if hasattr(model, 'noise'):
-                        for k in range(2):
-                            print('noise (fid %d)        = %f' %
-                                  (k, model.noise[k].item()))
-                    if hasattr(model, 'rho'):
-                        print('rho                  = %f' % model.rho.item())
-                    if hasattr(model, 'task_covar_module'):
-                        print('covariance factor    = %s' %
-                              model.task_covar_module.covar_factor.tolist())
-                        print('inner variance       = %s' %
-                              model.task_covar_module.var.tolist())
-                    if hasattr(model, 'covar_module'):
-                        print('length scale         = %f' %
-                              model.covar_module.base_kernel.lengthscale.item())
-                        print('output scale         = %f' %
-                              model.covar_module.outputscale.item())
-                    else:
-                        for k in range(2):
-                            print('length scale (fid %d) = %f' % (k,
-                                                                  model.covar_module_list[k].base_kernel.lengthscale.item()))
-                            print('output scale (fid %d) = %f' % (k,
-                                                                  model.covar_module_list[k].outputscale.item()))
-                    print("loss                 = %.3f" % loss.item())
+                    if self.parameter.verbose_training:
+                        logging.info(
+                            "job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: LL = %f" %
+                            (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, -loss.item()))
+
+                    # # Print training info
+                    # print()
+                    # print('Optimizing likelhood: iteration %d/%d' %
+                    #       (i + 1, self.parameter.training_iter))
+                    # print('noise (total)        = %f' %
+                    #       model.likelihood.noise.item())
+                    # if hasattr(model, 'noise'):
+                    #     for k in range(2):
+                    #         print('noise (fid %d)        = %f' %
+                    #               (k, model.noise[k].item()))
+                    # if hasattr(model, 'rho'):
+                    #     print('rho                  = %f' % model.rho.item())
+                    # if hasattr(model, 'task_covar_module'):
+                    #     print('covariance factor    = %s' %
+                    #           model.task_covar_module.covar_factor.tolist())
+                    #     print('inner variance       = %s' %
+                    #           model.task_covar_module.var.tolist())
+                    # if hasattr(model, 'covar_module'):
+                    #     print('length scale         = %f' %
+                    #           model.covar_module.base_kernel.lengthscale.item())
+                    #     print('output scale         = %f' %
+                    #           model.covar_module.outputscale.item())
+                    # else:
+                    #     for k in range(2):
+                    #         print('length scale (fid %d) = %f' % (k,
+                    #                                               model.covar_module_list[k].base_kernel.lengthscale.item()))
+                    #         print('output scale (fid %d) = %f' % (k,
+                    #                                               model.covar_module_list[k].outputscale.item()))
+                    # print("loss                 = %.3f" % loss.item())
                 optimizer.step()
 
             # Return to evaluation mode
