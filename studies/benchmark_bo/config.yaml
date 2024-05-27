@@ -200,7 +200,7 @@ optimization_acq_restarts_categories: [
 ]
 
 optimization_acq_fidelity_terms_categories: [
-  'None',
+  'No_terms',
   'CR',
   'CR_corr',
 ]
