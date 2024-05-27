@@ -41,6 +41,8 @@ class Acquisition_Parameters():
     log: bool = True
     optimizer_type: str = 'LBFGS'
     acq_restarts: int = 1
+    verbose_acquisition: bool = False
+    fidelity_terms: str = 'CR_corr'
 
 
 def optimize_acquisition(
@@ -51,8 +53,10 @@ def optimize_acquisition(
         acq_restarts=1,
         acq_opt_iterations=100,
         jobnumber=0,
-        iteration=0,
-        iterations=0,
+        outer_iteration=0,
+        outer_iterations=0,
+        fidelity=1,
+        verbose_acquisition=False,
 ):
     """Method to optimize an acquisition function over a given domain.
 
@@ -88,12 +92,14 @@ def optimize_acquisition(
         optimizer = optimizer_class(params=[x0], lr=.01)
 
         # For each trial, initialize cap values
-        x0_max = None
-        loss_max = -torch.inf
+        # x0_max = None
+        # loss_max = -torch.inf
 
         def closure():
             optimizer.zero_grad()
             loss = -acq_f(x0)[0]  # maximizing <=> minimizing the negative
+            # if loss.isnan().item():
+            #     raise Exception('loss is nan')
             # loss = -acq_f.forward(x0[None, :])[0]
             loss.backward()
             return loss
@@ -101,6 +107,12 @@ def optimize_acquisition(
         for acq_opt_i in range(acq_opt_iterations):
             # Take a step defined within the closure
             optimizer.step(closure=closure)
+            if x0.isnan().any().item():
+                logging.error(
+                    "job %d iteration %d / %d acq. opt. attempt %d iteration %d / %d: fid. = %d, invalid candidate values. Abandoning acquisition(s) attempt." % (
+                        jobnumber, outer_iteration + 1, outer_iterations, i + 1, acq_opt_i + 1, acq_opt_iterations, fidelity,)
+                )
+                break
 
             with torch.no_grad():
                 # Clamp between (scaled) design boundaries (unit cube) first
@@ -108,27 +120,36 @@ def optimize_acquisition(
 
             # Record the correct (non-negated) acquisition value for maximization
             loss = acq_f(x0)[0]
-            if loss > loss_max:
+
+            # if not loss.abs() < torch.inf:
+            #     loss
+
+            if loss > acq_val:
                 # For each step, record the incumbent if any
-                loss_max = loss.clone()
-                x0_max = x0.clone()
+                acq_val = loss.clone()
+                new_x = x0.clone()
                 # print(x0_max.tolist(), loss_max.item())
+                if verbose_acquisition:
+                    logging.info(
+                        "job %d iteration %d / %d acq. opt. attempt %d iteration %d / %d: fid. = %d, acq. val = %f, x = %s" % (
+                            jobnumber, outer_iteration + 1, outer_iterations, i + 1, acq_opt_i + 1, acq_opt_iterations, fidelity, loss.item(), x0.tolist())
+                    )
 
-        if loss_max == -torch.inf:
-            logging.error(
-                "job %d iteration %d / %d acquisition attempt %d Failed to optimize acquisition function." % (
-                    jobnumber, iteration + 1, iterations, acq_opt_i + 1)
-            )
+        # if acq_val == -torch.inf:
+        #     logging.error(
+        #         "job %d iteration %d / %d acq. opt. attempt %d Failed to optimize acquisition function." % (
+        #             jobnumber, outer_iteration + 1, outer_iterations, i + 1)
+        #     )
 
-        if loss_max > acq_val:
-            # For each trial, record the incumbent if any
-            acq_val = loss_max.clone()
-            new_x = x0_max.clone()
+        # if loss_max > acq_val:
+        #     # For each trial, record the incumbent if any
+        #     acq_val = loss_max.clone()
+        #     new_x = x0_max.clone()
 
     # Return the best value found across all trials and iterations
     if new_x is None:
         logging.error(
-            "job %d iteration %d / %d All acquisition attempts failed. Selecting random design candidate." % (jobnumber, iteration + 1, iterations))
+            "job %d iteration %d / %d All acq. opt. attempts failed. Selecting random design candidate." % (jobnumber, outer_iteration + 1, outer_iterations))
         new_x = np.random.rand(1, dimensionality)
         acq_val = -np.inf
     else:
@@ -143,10 +164,12 @@ def optimize_multifidelity_acquisition(
         multifidelity_function,
         dimensionality,
         optimizer_type,
+        acq_restarts=1,
         acq_opt_iterations=100,
         jobnumber=0,
-        iteration=0,
-        iterations=0,
+        outer_iteration=0,
+        outer_iterations=0,
+        verbose_acquisition=False,
 ):
     """Method to optimize a multi-fidelity acquisition function per fidelity.
 
@@ -178,10 +201,13 @@ def optimize_multifidelity_acquisition(
             function=multifidelity_function.fidelity_functions[fid],
             dimensionality=dimensionality,
             optimizer_type=optimizer_type,
+            acq_restarts=acq_restarts,
             acq_opt_iterations=acq_opt_iterations,
             jobnumber=jobnumber,
-            iteration=iteration,
-            iterations=iterations,
+            outer_iteration=outer_iteration,
+            outer_iterations=outer_iterations,
+            fidelity=fid,
+            verbose_acquisition=verbose_acquisition,
         )
 
         # Collect candidate inputs and corresponding acquisition values
