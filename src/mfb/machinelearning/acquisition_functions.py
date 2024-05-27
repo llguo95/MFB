@@ -782,7 +782,6 @@ class VFExpectedImprovement():
             )
             cross_fidelity_abs_correlation = cross_fidelity_covariance.abs(
             ) / torch.sqrt(variance_high.abs() * variance_low.abs())
-            print(cross_fidelity_abs_correlation.item())
         else:
             # sigma = torch.sqrt(variance_low + variance_high)
             sigma = observed_pred_high.stddev.abs()
