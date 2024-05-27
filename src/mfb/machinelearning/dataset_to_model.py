@@ -44,9 +44,12 @@ def dataset_to_informed_surrogate(
         state_dict_path: OrderedDict = None,
         mll_restarts: int = 5,
         jobnumber: int = 0,
+        outer_iteration=0,
+        outer_iterations=0,
         r2_threshold: float = 0.75,
         fix_name_value_file_path: str = None,
         max_models=100,
+        verbose_training=False,
 ):
     r"""A heuristic pipeline to build an informed surrogate Gaussian process model with given data.
     Args:
@@ -185,6 +188,10 @@ def dataset_to_informed_surrogate(
             test_input_data=test_input_data,
             test_output_data=test_output_data,
             r2_threshold=r2_threshold,
+            verbose_training=verbose_training,
+            jobnumber=jobnumber,
+            outer_iteration=outer_iteration,
+            outer_iterations=outer_iterations,
         )
 
         # Calculate R^2 median statistic and make decision based on this value
@@ -264,6 +271,10 @@ def dataset_to_informed_surrogate(
             test_input_data=test_input_data,
             test_output_data=test_output_data,
             r2_threshold=r2_threshold,
+            verbose_training=verbose_training,
+            jobnumber=jobnumber,
+            outer_iteration=outer_iteration,
+            outer_iterations=outer_iterations,
         )
 
         # Calculate R^2 median statistic
@@ -451,6 +462,10 @@ def obtain_surrogate_statistics(
     test_input_data=None,
     test_output_data=None,
     r2_threshold=0.75,
+    verbose_training=False,
+    jobnumber=0,
+    outer_iteration=0,
+    outer_iterations=0,
 ):
     r"""Main method of obtaining k-fold cross-validated R^2 statistics for GP surrogate model training trials.
     Args:
@@ -589,7 +604,7 @@ def obtain_surrogate_statistics(
             kernel=regression_covar,
             opt_algo_kwargs=dict(lr=0.1),
             training_iter=150,
-            # verbose_training=True,
+            verbose_training=verbose_training,
         )
         regression_class = getattr(gpr, regression_type)
         regressor = regression_class(
@@ -602,6 +617,9 @@ def obtain_surrogate_statistics(
             fix_name_value_list=fix_name_value_list,
             state_dict=state_dict_trial,
             mll_restarts=mll_restarts,
+            jobnumber=jobnumber,
+            outer_iteration=outer_iteration,
+            outer_iterations=outer_iterations,
         )
 
         state_dict_list.append(surrogate.model.state_dict())
