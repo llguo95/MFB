@@ -68,7 +68,7 @@ class MFBayesianOptimizationTorch_Parameters(
     input_distance_threshold: float = 'no_threshold'
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
-    verbose_outer_loop: bool = False
+    verbose_outer_loop: bool = True
 
 
 @dataclass
@@ -249,10 +249,12 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 multifidelity_function=self.multifidelity_function,
                 dimensionality=self.dimensionality,
                 optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
+                acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
                 acq_opt_iterations=self.parameter.acq_opt_iterations,
                 jobnumber=jobnumber,
-                iteration=iteration,
-                iterations=self.parameter.iterations,
+                outer_iteration=iteration,
+                outer_iterations=self.parameter.iterations,
+                verbose_acquisition=self.parameter.acquisition_hyperparameters.verbose_acquisition,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -305,10 +307,12 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     multifidelity_function=self.multifidelity_function,
                     dimensionality=self.dimensionality,
                     optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
+                    acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
                     acq_opt_iterations=self.parameter.acq_opt_iterations,
                     jobnumber=jobnumber,
-                    iteration=iteration,
-                    iterations=self.parameter.iterations,
+                    outer_iteration=iteration,
+                    outer_iterations=self.parameter.iterations,
+                    verbose_acquisition=self.parameter.acquisition_hyperparameters.verbose_acquisition,
                 )
                 new_x_candidates.append(new_x)
 
@@ -483,7 +487,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         if self.parameter.gp_initialization:
             if int(np.sum([len(fidelity_data) for fidelity_data in self.train_data])) == self.n_check:
                 logging.info('job %d iteration %d / %d initializing GP (total of %d training data points).' % (
-                    jobnumber, iteration, self.parameter.iterations, self.n_check))
+                    jobnumber, iteration + 1, self.parameter.iterations, self.n_check))
                 self.n_check = int(self.n_check * 1.5)
                 self.state_dict_path, state_dict = dataset_to_informed_surrogate(
                     regression_input_data=[fidelity_train_data.get_input_data(
@@ -499,10 +503,13 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     data_bounds=samples_bounds,
                     mll_restarts=self.parameter.regressor_hyperparameters.mll_restarts,
                     jobnumber=jobnumber,
+                    outer_iteration=iteration,
+                    outer_iterations=self.parameter.iterations,
                     n_splits=[
                         min(5, len(self.train_data[0]) // 2),
                         min(5, len(self.train_data[1]) // 2)
                     ],
+                    verbose_training=self.parameter.regressor_hyperparameters.verbose_training,
                 )
             else:
                 state_dict = torch.load(self.state_dict_path)
@@ -592,7 +599,8 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         # else:
         #     surrogate_lf = None
 
-        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
+        # mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts if state_dict is None else 1
+        mll_restarts = self.parameter.regressor_hyperparameters.mll_restarts
 
         # try:
         # Build and train regressor
@@ -606,6 +614,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             fix_name_value_list=fix_name_value_list,
             state_dict=state_dict,
             mll_restarts=mll_restarts,
+            jobnumber=jobnumber,
+            outer_iteration=iteration,
+            outer_iterations=self.parameter.iterations,
         )
         # except:
         #     # Build and train (standard) regressor
