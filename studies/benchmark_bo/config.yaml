@@ -74,7 +74,9 @@ hf_aug_coefficient_categories: [
 ]
 
 lf_cost_categories: [
-  "0.2",
+  "0.125",
+  "0.25",
+  "0.5",
   # "0.7",
   # "1.0"
 ]
@@ -90,7 +92,9 @@ data_initial_doe_size_hf_categories: [
 
 data_initial_doe_size_lf_categories: [
   # "1",
+  "64",
   "128",
+  "256",
 ]
 
 regression_seed_categories : [
@@ -105,14 +109,14 @@ regression_type_categories: [
 ]
 
 regression_covar_base_name_categories: [
-  "RBFKernel",
+  # "RBFKernel",
   "MaternKernel",
-  "RQKernel",
+  # "RQKernel",
   # "adaptive", # not part of this experiment yet
 ]
 
 regression_gp_initialization_categories : [
-  "True",
+  # "True",
   "False",
 ]
 
@@ -125,14 +129,14 @@ optimization_acquisition_type_categories: [
   "LogProbabilityOfImprovement",
   # "ExpectedImprovement",
   "LogExpectedImprovement",
-  "UpperConfidenceBound",
-  "adaptive",
+  # "UpperConfidenceBound",
+  # "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  "multinomial",
-  "random",
+  # "multinomial",
+  # "random",
   # "scheduling",
 ]
 
@@ -193,6 +197,12 @@ optimization_acq_restarts_categories: [
   # "1",
   # "5",
   "10",
+]
+
+optimization_acq_fidelity_terms_categories: [
+  'None',
+  'CR',
+  'CR_corr',
 ]
 
 optimization_gpi_r2_threshold_categories: [
@@ -313,6 +323,10 @@ design:
     optimization_acq_restarts:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_acq_restarts_categories}
+
+    optimization_acq_fidelity_terms:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_acq_fidelity_terms_categories}
 
     optimization_gpi_r2_threshold:
       _target_: f3dasm.CategoricalParameter
