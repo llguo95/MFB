@@ -195,8 +195,8 @@ optimization_acq_optimizer_type_categories: [
 
 optimization_acq_restarts_categories: [
   # "1",
-  # "5",
-  "10",
+  "5",
+  # "10",
 ]
 
 optimization_acq_fidelity_terms_categories: [
