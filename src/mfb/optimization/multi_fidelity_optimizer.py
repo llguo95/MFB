@@ -852,7 +852,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 if self.parameter.verbose_outer_loop:
                     print()
-                    logging.info("job %d cumulative cost %f / %f" %
+                    logging.info("job %d cumulative cost %.2f / %.2f" %
                                  (jobnumber, cumulative_cost, budget))
 
                 self._update_selection()
@@ -886,7 +886,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 # Perform actions based on new optimum found
                 if bool(flip * float(y) > flip * opt_val):
                     logging.info(
-                        'job %d iteration %d / %d New optimum found (fid. = %d) x = %s, y = %s.' % (jobnumber, i + 1, iterations, fid, x.tolist(), y.item()))
+                        'job %d iteration %d / %d cumulative cost %.2f / %.2f New optimum found (fid. = %d) x = %s, y = %s.' % (jobnumber, i + 1, iterations, cumulative_cost, budget, fid, x.tolist(), y.item()))
 
                     self._improvement_selection()
 
@@ -916,7 +916,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         if cumulative_cost < budget:
             logging.info(
-                "job %d cumulative cost %f / %f Max. no. of iterations reached." % (jobnumber, cumulative_cost, budget))
+                "job %d cumulative cost %.2f / %.2f Max. no. of iterations reached." % (jobnumber, cumulative_cost, budget))
 
         # Recommend a high-fidelity design parameter and objective value
         x_rec, y_rec = self.recommend(multifidelity_function)
