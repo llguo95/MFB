@@ -76,7 +76,7 @@ hf_aug_coefficient_categories: [
 lf_cost_categories: [
   "0.125",
   "0.25",
-  "0.5",
+  # "0.5",
   # "0.7",
   # "1.0"
 ]
@@ -94,7 +94,7 @@ data_initial_doe_size_lf_categories: [
   # "1",
   "64",
   "128",
-  "256",
+  # "256",
 ]
 
 regression_seed_categories : [
@@ -126,7 +126,7 @@ regression_mll_restarts_categories: [
 
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
-  "LogProbabilityOfImprovement",
+  # "LogProbabilityOfImprovement",
   # "ExpectedImprovement",
   "LogExpectedImprovement",
   # "UpperConfidenceBound",
@@ -154,16 +154,17 @@ optimization_acquisition_beta_categories: [
 
 optimization_iterations_categories: [
   # "30",
+  "500",
   # "750",
-  "1000",
+  # "1000",
 ]
 
 optimization_budget_categories: [
   # "10"
   # "150",
-  # "200",
+  "200",
   # "350",
-  "400",
+  # "400",
 ]
 
 optimization_input_distance_threshold_categories: [
@@ -201,8 +202,18 @@ optimization_acq_restarts_categories: [
 
 optimization_acq_fidelity_terms_categories: [
   'No_terms',
-  'CR',
-  'CR_corr',
+  # 'CR',
+  # 'CR_corr',
+]
+
+optimization_fidelity_selection_control_categories: [
+  'True',
+  # 'False',
+]
+
+optimization_fidelity_selection_adaptive_categories: [
+  'True',
+  'False',
 ]
 
 optimization_gpi_r2_threshold_categories: [
@@ -327,6 +338,14 @@ design:
     optimization_acq_fidelity_terms:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_acq_fidelity_terms_categories}
+
+    optimization_fidelity_selection_control:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_fidelity_selection_control_categories}
+
+    optimization_fidelity_selection_adaptive:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_fidelity_selection_adaptive_categories}
 
     optimization_gpi_r2_threshold:
       _target_: f3dasm.CategoricalParameter
