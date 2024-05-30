@@ -83,6 +83,12 @@ def benchmark_bo_function(
     optimization_acq_fidelity_terms = design.get(
         'optimization_acq_fidelity_terms'
     )
+    optimization_fidelity_selection_control = design.get(
+        'optimization_fidelity_selection_control'
+    )
+    optimization_fidelity_selection_adaptive = design.get(
+        'optimization_fidelity_selection_adaptive'
+    )
     optimization_gpi_r2_threshold = design.get(
         'optimization_gpi_r2_threshold'
     )
@@ -406,6 +412,8 @@ def benchmark_bo_function(
             gp_initialization=regression_gp_initialization,
             acq_opt_iterations=optimization_acq_opt_iterations,
             verbose_outer_loop=verbose_outer_loop,
+            fidelity_selection_control=optimization_fidelity_selection_control,
+            fidelity_selection_adaptive=optimization_fidelity_selection_adaptive,
         )
 
     #######################
@@ -502,6 +510,8 @@ if __name__ == "__main__":
             'optimization_input_distance_threshold_end_lf': 'fixed_threshold',
             'optimization_input_distance_threshold': .25,
             'optimization_input_distance_threshold_end': 'adaptive_threshold',
+            'optimization_fidelity_selection_control': True,
+            'optimization_fidelity_selection_adaptive': False,
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
             'optimization_gpi_r2_threshold': 0.7,
