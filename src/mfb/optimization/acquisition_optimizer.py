@@ -170,6 +170,9 @@ def optimize_multifidelity_acquisition(
         outer_iteration=0,
         outer_iterations=0,
         verbose_acquisition=False,
+        fidelity_selection_control=False,
+        fidelity_selection_adaptive=False,
+        fidelity_selection_p=None,
 ):
     """Method to optimize a multi-fidelity acquisition function per fidelity.
 
@@ -215,14 +218,16 @@ def optimize_multifidelity_acquisition(
         acq_val_fids.append(acq_val)
 
     # Determine which fidelity to evaluate from
-    # print()
-    # logging.info("acq_val_fids % s" % str(acq_val_fids))
-    new_fid = np.argmax(acq_val_fids)
-    # print("new_fid", new_fid)
+    if fidelity_selection_control:
+        if not fidelity_selection_adaptive:
+            fidelity_selection_p = (1 / np.array(multifidelity_function.costs)) / \
+                np.sum(1 / np.array(multifidelity_function.costs))
+        new_fid = int(np.random.choice([0, 1], 1, p=fidelity_selection_p))
+    else:
+        new_fid = np.argmax(acq_val_fids)
 
     # Determine the new cost and candidate input
     new_cost = multifidelity_function.costs[new_fid]
     new_x = new_x_fids[new_fid]
-    # print("new_x", new_x)
 
     return new_x, new_cost, new_fid

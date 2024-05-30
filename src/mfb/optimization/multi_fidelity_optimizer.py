@@ -69,6 +69,8 @@ class MFBayesianOptimizationTorch_Parameters(
     input_distance_threshold_end: float = 'fixed_threshold'
     iterations: int = None
     verbose_outer_loop: bool = True
+    fidelity_selection_control: bool = False
+    fidelity_selection_adaptive: bool = False
 
 
 @dataclass
@@ -255,6 +257,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 outer_iteration=iteration,
                 outer_iterations=self.parameter.iterations,
                 verbose_acquisition=self.parameter.acquisition_hyperparameters.verbose_acquisition,
+                fidelity_selection_control=self.parameter.fidelity_selection_control,
+                fidelity_selection_adaptive=self.parameter.fidelity_selection_adaptive,
+                fidelity_selection_p=self.parameter.fidelity_selection_p,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -313,6 +318,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     outer_iteration=iteration,
                     outer_iterations=self.parameter.iterations,
                     verbose_acquisition=self.parameter.acquisition_hyperparameters.verbose_acquisition,
+                    fidelity_selection_control=self.parameter.fidelity_selection_control,
+                    fidelity_selection_adaptive=self.parameter.fidelity_selection_adaptive,
+                    fidelity_selection_p=self.parameter.fidelity_selection_p,
                 )
                 new_x_candidates.append(new_x)
 
@@ -888,9 +896,17 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     logging.info(
                         'job %d iteration %d / %d cumulative cost %.2f / %.2f New optimum found (fid. = %d) x = %s, y = %s.' % (jobnumber, i + 1, iterations, cumulative_cost, budget, fid, x.tolist(), y.item()))
 
-                    self._improvement_selection()
-
+                    self._improvement_selection(fid)
                 else:
+                    if fid == 1:
+                        if 0.95 * self.parameter.fidelity_selection_p[-1] > 1 / np.sum(1 / np.array(multifidelity_function.costs)):
+                            self.parameter.fidelity_selection_p = np.array([
+                                (1 - 0.95 * self.parameter.fidelity_selection_p[-1]) /
+                                np.sum(
+                                    self.parameter.fidelity_selection_p[:-1]) * self.parameter.fidelity_selection_p[:-1],
+                                0.95 * self.parameter.fidelity_selection_p[-1:]
+                            ]).flatten()
+
                     self.parameter.acquisition_hyperparameters.stagnation += 1
 
                 try:
@@ -983,6 +999,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         elif self.parameter.hyperparameter_selection == 'armed_bandits':
             ...
 
+        self.parameter.fidelity_selection_p = (1 / np.array(self.multifidelity_function.costs)) / \
+            np.sum(1 / np.array(self.multifidelity_function.costs))
+
     def _update_selection(
             self,
     ):
@@ -1071,7 +1090,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 self.parameter.acquisition_hyperparameters.mean_weight = mean_weight
                 self.parameter.acquisition_hyperparameters.std_weight = std_weight
 
-    def _improvement_selection(self):
+    def _improvement_selection(self, fid):
         if self.parameter.hyperparameter_selection == 'scheduling':
             if self.parameter.scheduling_iteration < self.parameter.scheduling_dict['exploitation']:
                 self.parameter.scheduling_strategy.append('exploitation')
@@ -1081,3 +1100,11 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         if self.parameter.hyperparameter_selection == "multinomial":
             self.parameter.acq_weights[self.parameter.acq_index] += 1
             self.parameter.kernel_weights[self.parameter.kernel_index] += 1
+
+        if fid == 1 and 1.1 * self.parameter.fidelity_selection_p[-1] < 1.:
+            self.parameter.fidelity_selection_p = self.parameter.fidelity_selection_p = np.array([
+                (1 - 1.1 * self.parameter.fidelity_selection_p[-1]) /
+                np.sum(
+                    self.parameter.fidelity_selection_p[:-1]) * self.parameter.fidelity_selection_p[:-1],
+                1.1 * self.parameter.fidelity_selection_p[-1:]
+            ]).flatten()
