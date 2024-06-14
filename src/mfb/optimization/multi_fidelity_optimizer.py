@@ -293,11 +293,17 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Loop over all belief model types to obtain design parameter candidates
             for acquisition_class in acquisition_classes:
-                if acquisition_class.__name__ == "VFUpperConfidenceBound":
+                if "UpperConfidenceBound" in acquisition_class.__name__:
                     self.parameter.acquisition_hyperparameters.beta = (
                         self.parameter.acquisition_hyperparameters.maximize * 2 - 1) * 2.
                 else:
                     self.parameter.acquisition_hyperparameters.beta = 0.
+
+                if 'ProbabilityOfImprovement' in acquisition_class.__name__:
+                    self.parameter.acquisition_hyperparameters.fidelity_terms = 'CR_corr'
+                else:
+                    self.parameter.acquisition_hyperparameters.fidelity_terms = 'No_terms'
+
                 acquisition = self.parameter.acquisition(
                     model=surrogate.model,
                     model_lf=model_lf,
@@ -1039,11 +1045,16 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         if self.parameter.hyperparameter_selection in ["multinomial", "random"]:
             self.parameter.acquisition = acq_choice
-            if acq_choice.__name__ == 'UpperConfidenceBound':
+            if 'UpperConfidenceBound' in acq_choice.__name__:
                 self.parameter.acquisition_hyperparameters.beta = (
                     self.parameter.acquisition_hyperparameters.maximize * 2 - 1) * 2.
             else:
                 self.parameter.acquisition_hyperparameters.beta = 0.
+
+            if 'ProbabilityOfImprovement' in acq_choice.__name__:
+                self.parameter.acquisition_hyperparameters.fidelity_terms = 'CR_corr'
+            else:
+                self.parameter.acquisition_hyperparameters.fidelity_terms = 'No_terms'
             # self.parameter.regressor_hyperparameters.kernel = gpytorch.kernels.ScaleKernel(
             #     kernel_choice()
             # )
