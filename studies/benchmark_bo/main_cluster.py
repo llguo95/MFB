@@ -98,8 +98,9 @@ def main(config):
         df_input_filter10 = df_input_filter9.loc[
             ((df_input_filter9.input.regression_gp_initialization == "False") |
              (df_input_filter9.input.regression_gp_initialization == "True") &
-             (df_input_filter9.input.regression_covar_base_name == "RBFKernel"))
+             (df_input_filter9.input.regression_covar_base_name == "MaternKernel"))
         ].reset_index(drop=True)
+
         df_input_filter14 = df_input_filter10.loc[
             ((df_input_filter10.input.optimization_input_distance_threshold == "no_threshold") &
              (df_input_filter10.input.optimization_input_distance_threshold_lf == "no_threshold")) |
@@ -107,7 +108,27 @@ def main(config):
              (df_input_filter10.input.optimization_input_distance_threshold_lf != "no_threshold"))
         ].reset_index(drop=True)
 
-        data.add(data=df_input_filter14)
+        df_input_filter15 = df_input_filter14.loc[
+            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.5) &
+            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 64) |
+            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.25) &
+            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 128) |
+            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.125) &
+            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 256)
+        ].reset_index(drop=True)
+
+        df_input_filter16 = df_input_filter15
+
+        df_input_filter17 = df_input_filter16.loc[
+            ((df_input_filter16.input.optimization_acquisition_type == 'LogExpectedImprovement') |
+             (df_input_filter16.input.optimization_acquisition_type == 'UpperConfidenceBound') |
+             (df_input_filter16.input.optimization_acquisition_type == 'adaptive')) &
+            (df_input_filter16.input.optimization_acq_fidelity_terms == 'No_terms') |
+            (df_input_filter16.input.optimization_acquisition_type == 'LogProbabilityOfImprovement') &
+            (df_input_filter16.input.optimization_acq_fidelity_terms == 'CR_corr')
+        ].reset_index(drop=True)
+
+        data.add(data=df_input_filter17)
 
         # Save input data
         input_data = data.get_input_data()

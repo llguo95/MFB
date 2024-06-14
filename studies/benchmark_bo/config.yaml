@@ -74,7 +74,7 @@ hf_aug_coefficient_categories: [
 ]
 
 lf_cost_categories: [
-  "0.125",
+  # "0.125",
   "0.25",
   # "0.5",
   # "0.7",
@@ -92,7 +92,7 @@ data_initial_doe_size_hf_categories: [
 
 data_initial_doe_size_lf_categories: [
   # "1",
-  "64",
+  # "64",
   "128",
   # "256",
 ]
@@ -103,7 +103,7 @@ regression_seed_categories : [
 
 regression_type_categories: [
   # "Sogpr",
-  "Cokgj",
+  # "Cokgj",
   "MultitaskGPR",
   # "Cokgd",
 ]
@@ -116,7 +116,7 @@ regression_covar_base_name_categories: [
 ]
 
 regression_gp_initialization_categories : [
-  # "True",
+  "True",
   "False",
 ]
 
@@ -130,12 +130,12 @@ optimization_acquisition_type_categories: [
   # "ExpectedImprovement",
   "LogExpectedImprovement",
   # "UpperConfidenceBound",
-  # "adaptive",
+  "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
-  # "multinomial",
+  "multinomial",
   # "random",
   # "scheduling",
 ]
@@ -154,17 +154,17 @@ optimization_acquisition_beta_categories: [
 
 optimization_iterations_categories: [
   # "30",
-  "500",
+  # "500",
   # "750",
-  # "1000",
+  "1000",
 ]
 
 optimization_budget_categories: [
   # "10"
   # "150",
-  "200",
+  # "200",
   # "350",
-  # "400",
+  "400",
 ]
 
 optimization_input_distance_threshold_categories: [
@@ -203,16 +203,16 @@ optimization_acq_restarts_categories: [
 optimization_acq_fidelity_terms_categories: [
   'No_terms',
   # 'CR',
-  # 'CR_corr',
+  'CR_corr',
 ]
 
 optimization_fidelity_selection_control_categories: [
-  'True',
-  # 'False',
+  # 'True',
+  'False',
 ]
 
 optimization_fidelity_selection_adaptive_categories: [
-  'True',
+  # 'True',
   'False',
 ]
 
