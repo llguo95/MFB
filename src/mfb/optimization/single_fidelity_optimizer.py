@@ -663,7 +663,8 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
             # Perform actions based on new optimum found
             if bool(flip * float(y) > flip * opt_val):
-                logging.info('job %d: new optimum found.' % jobnumber)
+                logging.info(
+                    'job %d iteration %d / %d New optimum found x = %s, y = %s.' % (jobnumber, i + 1, iterations, x.tolist(), y.item()))
 
                 self.parameter.acquisition_hyperparameters.stagnation = 0
                 self.parameter.acquisition_hyperparameters.penalty = self._calculate_penalty()
