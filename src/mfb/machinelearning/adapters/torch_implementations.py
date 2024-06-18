@@ -302,12 +302,16 @@ class TorchGPRegressor(Regressor):
                     #     value *= torch.nan
                     if value.isnan().any().item():
                         # current_state_dict[key] = torch.nn.init.normal_(
-                        new_value = torch.nn.init.normal_(
-                            current_state_dict[key])
+                        # new_value = torch.nn.init.normal_(
+                        #     current_state_dict[key])
                         logging.error(
-                            'job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: %s contains a NaN value. Replacing it with %s.' % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, key, new_value.tolist()))
-                        rsetattr(model, key, torch.nn.Parameter(new_value))
+                            'job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: %s contains a NaN value. Abandoning training attempt.' % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, key))
+                        # rsetattr(model, key, torch.nn.Parameter(new_value))
+                        break
                 # model.load_state_dict(current_state_dict)
+
+                if value.isnan().any().item():
+                    break
 
                 try:
                     loss = -mll(output, train_y)
