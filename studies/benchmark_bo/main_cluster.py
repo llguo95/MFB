@@ -109,12 +109,14 @@ def main(config):
         ].reset_index(drop=True)
 
         df_input_filter15 = df_input_filter14.loc[
-            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.5) &
-            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 64) |
-            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.25) &
-            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 128) |
-            (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.125) &
-            (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 256)
+            (df_input_filter14.input.regression_type == 'Sogpr') | (
+                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.5) &
+                (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 64) |
+                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.25) &
+                (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 128) |
+                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.125) &
+                (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 256)
+            )
         ].reset_index(drop=True)
 
         df_input_filter16 = df_input_filter15
