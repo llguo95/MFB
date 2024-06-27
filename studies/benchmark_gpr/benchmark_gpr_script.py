@@ -237,7 +237,7 @@ def benchmark_gpr_function(
             [data_training_size_lf, data_training_size_hf]
         )):
             qr_sequence, saltelli_sequence, sobol_sequence_qr, sobol_sequence_ssa = mfb.sampling.generate_qr_ssadoe(
-                N=numsamples, D=data_dimensionality, return_sobol=True, seed=data_seed,
+                N=numsamples // 2, D=data_dimensionality, return_sobol=True, seed=data_seed,
             )
 
             if data_sampling_method == 'qr':
@@ -301,7 +301,7 @@ def benchmark_gpr_function(
                  train_y_scaled=regressor.train_y, regression_type=regression_type)
 
     with torch.no_grad(), gpytorch.settings.fast_pred_var():
-        observed_pred = surrogate.predict(test_x=test_x, scalers=scalers)
+        observed_pred = surrogate.predict(test_x=test_x)
     if regression_type == 'Cokgd':
         observed_pred = observed_pred[1]
     if regression_type in ['Cokgj', 'MultitaskGPR']:
@@ -311,18 +311,84 @@ def benchmark_gpr_function(
 
     if visualize_gpr:
 
-        if regression_type == 'Sogpr':
-            scalers = scalers[1]
+        lcb1, ucb1 = observed_pred.confidence_region()
 
-        mfb.utils.plot_iteration(
-            function=data_fun,
-            train_data=regression_train_data,
-            surrogate=surrogate,
-            scaler=scalers,
-            scale_training_data=True,
-            regression_type=regression_type,
-            data_aug_coeff=hf_aug_coeff,
+        test_x_grid = test_x[1] if regression_type != 'Sogpr' else test_x
+
+        test_x_sorted, indices = torch.sort(test_x_grid, axis=0)
+        mean_high_sorted = observed_pred.mean[indices]
+
+        fig, ax = plt.subplots(nrows=1, ncols=1,)
+        ax.plot(test_x_sorted,
+                exact_y[indices].flatten(), 'k--', label='$f_1$')
+        p1 = ax.plot(test_x_sorted, scalers[1].inverse_transform(
+            mean_high_sorted), label='HF')
+        c1 = p1[0].get_color()
+        ax.fill_between(
+            test_x_sorted.flatten(),
+            scalers[1].inverse_transform(lcb1[indices]).flatten(),
+            scalers[1].inverse_transform(ucb1[indices]).flatten(),
+            color=c1,
+            alpha=.25
         )
+
+        if regression_type != 'Sogpr':
+            test_x_low = [test_x[1], test_x[0]]
+            observed_pred_low = surrogate.predict(test_x=test_x_low)
+            lcb0, ucb0 = observed_pred_low.confidence_region()
+            p0 = ax.plot(test_x_sorted, scalers[0].inverse_transform(
+                observed_pred_low.mean[indices]), label='LF')
+            c0 = p0[0].get_color()
+
+            ax.fill_between(
+                test_x_sorted.flatten(),
+                scalers[0].inverse_transform(lcb0[indices]).flatten(),
+                scalers[0].inverse_transform(ucb0[indices]).flatten(),
+                color=c0,
+                alpha=.25
+            )
+
+            ax.scatter(
+                regression_train_data[1].get_input_data(),
+                scalers[1].inverse_transform(
+                    regression_train_data[1].get_output_data()),
+                c=c1,
+                marker='*',
+            )
+
+            ax.scatter(
+                regression_train_data[0].get_input_data(),
+                scalers[0].inverse_transform(
+                    regression_train_data[0].get_output_data()),
+                c=p0[0].get_color(),
+                marker='*',
+            )
+
+        else:
+            ax.scatter(
+                regression_train_data.get_input_data(),
+                scalers[1].inverse_transform(
+                    regression_train_data.get_output_data()),
+                c=c1,
+                marker='*',
+            )
+
+        ax.grid()
+        ax.legend()
+        fig.tight_layout()
+
+        # if regression_type == 'Sogpr':
+        #     scalers = scalers[1]
+
+        # mfb.utils.plot_iteration(
+        #     function=data_fun,
+        #     train_data=regression_train_data,
+        #     surrogate=surrogate,
+        #     scaler=scalers,
+        #     scale_training_data=True,
+        #     regression_type=regression_type,
+        #     data_aug_coeff=hf_aug_coeff,
+        # )
 
     df = mfb.utils.gp_metrics(
         scaler=scaler,
@@ -355,43 +421,54 @@ def benchmark_gpr_function(
 
 if __name__ == "__main__":
 
-    design = f3dasm.Design(
-        dict_input={
-            'data_dimensionality': 6,
-            'data_fun_name': 'Sphere',
-            'data_aug_type': 'noise',
-            'data_aug_coeff': 0.8,
-            'data_training_size_lf': 32,
-            'data_training_size_hf': 8,
-            'data_seed': 0,
-            'data_sampling_method': 'sobol_qr',
-            'regression_seed': 0,
-            'regression_type': 'Sogpr',
-            'regression_covar_base_name': 'RBFKernel',
-            'regression_noise_fix': 0,
-            'regression_noise_lf_fix': 0,
-            'regression_outputscale_lf_fix': 0,
-            'regression_lengthscale_lf_fix': 0,
-            'regression_noise_hf_fix': 0,
-            'regression_outputscale_hf_fix': 0,
-            'regression_lengthscale_hf_fix': 0,
-            'regression_rho_fix': 0,
-            'regression_covar_factor_fix': 0,
-        },
-        dict_output={
-            'r2': np.nan,
-        },
-        jobnumber=0
-    )
+    for regression_type in [
+        'Sogpr',
+        'MultitaskGPR',
+        'Cokgj',
+    ]:
+        for regression_covar_base_name in [
+            'RBFKernel',
+            'MaternKernel',
+            'RQKernel',
+        ]:
 
-    design = benchmark_gpr_function(
-        design=design,
-        # data_initial_regional=True,
-        # hf_aug_coeff=.65,
-        # verbose_training=True,
-        # visualize_gpr=True,
-        # visualize_mll=True,
-    )
-    logging.info(design.output_data)
+            design = f3dasm.Design(
+                dict_input={
+                    'data_dimensionality': 1,
+                    'data_fun_name': 'AlpineN2',
+                    'data_aug_type': 'noise',
+                    'data_aug_coeff': 0.8,
+                    'data_training_size_lf': 32,
+                    'data_training_size_hf': 8,
+                    'data_seed': 0,
+                    'data_sampling_method': 'sobol_qr',
+                    'regression_seed': 0,
+                    'regression_type': regression_type,
+                    'regression_covar_base_name': regression_covar_base_name,
+                    'regression_noise_fix': 0,
+                    'regression_noise_lf_fix': 0,
+                    'regression_outputscale_lf_fix': 0,
+                    'regression_lengthscale_lf_fix': 0,
+                    'regression_noise_hf_fix': 0,
+                    'regression_outputscale_hf_fix': 0,
+                    'regression_lengthscale_hf_fix': 0,
+                    'regression_rho_fix': 0,
+                    'regression_covar_factor_fix': 0,
+                },
+                dict_output={
+                    'r2': np.nan,
+                },
+                jobnumber=0
+            )
+
+            design = benchmark_gpr_function(
+                design=design,
+                # data_initial_regional=True,
+                # hf_aug_coeff=.65,
+                # verbose_training=True,
+                visualize_gpr=True,
+                # visualize_mll=True,
+            )
+            logging.info(design.output_data)
 
     plt.show()
