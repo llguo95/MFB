@@ -5,6 +5,7 @@ import socket
 import time
 import gpytorch
 from matplotlib import pyplot as plt
+import pandas as pd
 from sklearn.preprocessing import StandardScaler
 import torch
 import f3dasm
@@ -18,6 +19,7 @@ def benchmark_bo_function(
     visualize_iteration: bool = False,
     verbose_training: bool = False,
     verbose_acquisition: bool = False,
+    optimization_initial_doe_prescribed=None,
     nested_data: bool = True,
     verbose_outer_loop: bool = False,
 ):
@@ -318,6 +320,12 @@ def benchmark_bo_function(
     else:
         optimization_initial_doe = optimization_fidelity_initial_does
 
+    if optimization_initial_doe_prescribed is not None:
+        for m in range(2):
+            opt_doe_data_fid = optimization_initial_doe_prescribed[optimization_initial_doe_prescribed.input.fidelity == m].drop([
+                ('input', 'fidelity')], axis=1)
+            optimization_initial_doe[m].data.data = opt_doe_data_fid
+
     #######################
     # Parameters: level 5 #
     #######################
@@ -394,6 +402,7 @@ def benchmark_bo_function(
             acq_opt_iterations=optimization_acq_opt_iterations,
             r2_threshold=optimization_gpi_r2_threshold,
             n_check_factor=optimization_gpi_n_check_factor,
+            # verbose_outer_loop=True,
         )
     else:
         optimization_parameters = optimization_parameters_class(
@@ -474,20 +483,20 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 1,
+            'data_dimensionality': 5,
             'data_seed': 0,
             'data_fun_name': 'AlpineN2',
             'data_aug_type': 'noise',
-            'data_aug_coeff': 0.95,
+            'data_aug_coeff': 0.8,
             'data_hf_aug_coeff': 1.,
-            'data_initial_doe_size_hf': 8,
-            'data_initial_doe_size_lf': 32,
+            'data_initial_doe_size_hf': 64,
+            'data_initial_doe_size_lf': 128,
             'regression_seed': 0,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'MaternKernel',
             'regression_mll_restarts': 1,
-            'regression_gp_initialization': 0,
-            'optimization_lf_cost': 0.15,
+            'regression_gp_initialization': 1,
+            'optimization_lf_cost': 0.25,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
@@ -498,24 +507,26 @@ if __name__ == "__main__":
             # 'optimization_acquisition_type': 'adaptive',
             'optimization_acquisition_beta': 0.0,
             # 'optimization_acquisition_beta': 2.0,
-            'optimization_acq_fidelity_terms': 'CR_corr',
+            'optimization_acq_fidelity_terms': 'No_terms',
             # optimization_hyperparameter_selection values: fixed (cannot be combined with adaptive acq), multinomial, random, scheduling
             # 'optimization_hyperparameter_selection': 'multinomial',
             # 'optimization_hyperparameter_selection': 'random',
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
-            'optimization_iterations': 10,
-            'optimization_budget': 10,
-            'optimization_input_distance_threshold_lf': .15,
-            'optimization_input_distance_threshold_end_lf': 'fixed_threshold',
-            'optimization_input_distance_threshold': .25,
+            'optimization_iterations': 20,
+            'optimization_budget': 50,
+            'optimization_input_distance_threshold_lf': 'no_threshold',
+            # 'optimization_input_distance_threshold_lf': .15,
+            'optimization_input_distance_threshold_end_lf': 'adaptive_threshold',
+            'optimization_input_distance_threshold': 'no_threshold',
+            # 'optimization_input_distance_threshold': .25,
             'optimization_input_distance_threshold_end': 'adaptive_threshold',
             'optimization_fidelity_selection_control': True,
             'optimization_fidelity_selection_adaptive': False,
             'optimization_acq_optimizer_type': 'Adam',
             'optimization_acq_restarts': 1,
-            'optimization_gpi_r2_threshold': 0.7,
-            'optimization_gpi_n_check_factor': 1.5,
+            'optimization_gpi_r2_threshold': -1e6,
+            'optimization_gpi_n_check_factor': 1.05,
         },
         dict_output={
             'y_rec': np.nan,
@@ -523,11 +534,16 @@ if __name__ == "__main__":
         jobnumber=0
     )
 
+    optimization_initial_doe_prescribed = pd.read_csv(
+        '/home/leoguo/GitHub/MFB/studies/benchmark_bo/optimization_history_2.csv', header=[0, 1], index_col=0)
+
     design = benchmark_bo_function(
         design,
         # data_initial_regional=True,
         # visualize_iteration=True,
         # verbose_training=True,
+        # verbose_acquisition=True,
+        # optimization_initial_doe_prescribed=optimization_initial_doe_prescribed,
         # nested_data=False,
         verbose_outer_loop=True,
     )

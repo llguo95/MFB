@@ -258,6 +258,12 @@ class TorchGPRegressor(Regressor):
                             torch.tensor(0.)
                         )
                     )
+                    # if hasattr(model.covar_module.base_kernel, 'raw_alpha'):
+                    #     model.covar_module.base_kernel.raw_alpha = torch.nn.Parameter(
+                    #         torch.nn.init.normal_(
+                    #             torch.zeros(1)
+                    #         )
+                    #     )
                 else:
                     for k in range(2):
                         model.covar_module_list[k].base_kernel.raw_lengthscale = torch.nn.Parameter(
@@ -270,6 +276,12 @@ class TorchGPRegressor(Regressor):
                                 torch.tensor(0.)
                             )
                         )
+                        # if hasattr(model.covar_module_list[k].base_kernel, 'raw_alpha'):
+                        #     model.covar_module_list[k].base_kernel.raw_alpha = torch.nn.Parameter(
+                        #         torch.nn.init.normal_(
+                        #             torch.zeros(1)
+                        #         )
+                        #     )
 
             model.likelihood.noise_covar.raw_noise_constraint = gpytorch.constraints.GreaterThan(
                 1e-4)
