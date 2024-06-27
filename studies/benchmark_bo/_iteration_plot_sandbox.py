@@ -111,11 +111,13 @@ def build_history_curve(
     # # elif regression_type == 'Sogpr' or not regression_gp_initialization and not optimization_acquisition_type == 'adaptive':
     # if not regression_gp_initialization and not optimization_acquisition_type == 'adaptive':
     # if regression_type == 'Sogpr':
-    if 'BO(' in label:
-        color = 'k'
+    if plot_scenario in ['sfbo_vs_adaptive_table', 'mfbo_vs_adaptive_table']:
+        if 'BO(' in label:
+            color = 'k'
+        else:
+            color = None
     else:
         color = None
-    # color = None
 
     # if regression_type != 'Sogpr':
     #     cost_grid += data_initial_doe_size_lf * optimization_lf_cost
@@ -195,6 +197,7 @@ def build_label(
     random_search,
 ):
 
+    label_exclusion_list = []
     if plot_scenario in ['mfacq_terms_comparison']:
         label_exclusion_list = [
             'optimization_fidelity_selection_control',
@@ -204,7 +207,8 @@ def build_label(
         label_exclusion_list = [
             'optimization_acq_fidelity_terms',
         ]
-    elif plot_scenario in ['sfbo_vs_sobol', 'mfbo_vs_sobol', 'sfbo_vs_mfbo', 'sfbo_vs_adaptive_figure', 'sfbo_vs_adaptive_table']:
+    elif plot_scenario in ['sfbo_vs_sobol', 'mfbo_vs_sobol', 'sfbo_vs_mfbo', 'sfbo_vs_adaptive_figure',
+                           'sfbo_vs_adaptive_table', 'mfbo_vs_adaptive_figure', 'mfbo_vs_adaptive_table']:
         label_exclusion_list = [
             'optimization_acq_fidelity_terms',
             'optimization_fidelity_selection_control',
@@ -264,7 +268,8 @@ def build_label(
 def compile_cmins(
     data_initial_doe_size_hf,
     data_initial_doe_size_lf,
-    regression_type, optimization_lf_cost,
+    regression_type,
+    optimization_lf_cost,
     optimization_budget,
     random_search,
     optimization_history_input_values_list,
@@ -289,9 +294,12 @@ def compile_cmins(
         if random_search:
             c_min_output_values = c_min_output_values[:optimization_budget + 1]
 
-        c_min_output_values_list.append(
-            c_min_output_values - fun_min
-        )
+        if len(c_min_output_values) == optimization_budget + 1:
+            c_min_output_values_list.append(
+                c_min_output_values - fun_min
+            )
+        else:
+            print('INHOMOGENEOUS PART')
 
     else:
         optimization_history_input_values_list.append(
@@ -415,26 +423,32 @@ def build_history_figure(
             if not (optimization_acquisition_type == 'LogExpectedImprovement' and regression_covar_base_name == 'MaternKernel'):
                 continue
 
-        if plot_scenario in ['sfbo_vs_adaptive_figure']:
+        if plot_scenario in ['sfbo_vs_adaptive_figure', 'mfbo_vs_adaptive_figure']:
             if regression_gp_initialization and optimization_acquisition_type == 'adaptive' and optimization_input_distance_threshold != 'no_threshold':
-                regression_covar_base_name = 'RBFKernel'
+                if plot_scenario == 'sfbo_vs_adaptive_figure':
+                    regression_covar_base_name = 'RBFKernel'
+                else:
+                    regression_covar_base_name = 'MaternKernel'
             elif not (optimization_acquisition_type == 'LogExpectedImprovement' and regression_covar_base_name == 'MaternKernel'):
                 continue
 
-        if plot_scenario in ['sfbo_vs_adaptive_table']:
-            if (regression_gp_initialization or optimization_acquisition_type == 'adaptive'):
-                if (regression_gp_initialization and optimization_acquisition_type == 'adaptive'):
-                    pass
-                elif (optimization_acquisition_type == 'LogExpectedImprovement' or regression_covar_base_name == 'MaternKernel'):
-                    pass
-                else:
-                    continue
+        # if plot_scenario in ['sfbo_vs_adaptive_table', 'mfbo_vs_adaptive_table']:
+        #     if (regression_gp_initialization or optimization_acquisition_type == 'adaptive'):
+        #         if (regression_gp_initialization and optimization_acquisition_type == 'adaptive'):
+        #             pass
+        #         elif (optimization_acquisition_type == 'LogExpectedImprovement' or regression_covar_base_name == 'MaternKernel'):
+        #             pass
+        #         else:
+        #             continue
+
+            # if (regression_gp_initialization and optimization_acquisition_type == 'UpperConfidenceBound'):
+            #     continue
 
         if plot_scenario == 'sfbo_vs_mfbo':
             if regression_type == 'Sogpr' and data_initial_doe_size_hf != 64:
                 continue
 
-        if regression_gp_initialization and not n_check_plotted:
+        if regression_gp_initialization and not n_check_plotted and 'mf' not in plot_scenario:
             n_check_plotted = True
             init_train_size = data_initial_doe_size_hf * 0.8
             x_gp_init = np.floor(
@@ -632,8 +646,7 @@ if __name__ == '__main__':
         if not all(fig_parameter_dict[key] in val for key, val in filters[plot_scenario]['figure_parameters'].items()):
             continue
 
-
-        if (data_fun_name, data_dimensionality) not in zip(['AlpineN2', 'AlpineN2', 'Schwefel', 'Sphere'], [3, 5, 4, 6]):
+        if (data_fun_name, data_dimensionality) not in zip(['AlpineN2', 'AlpineN2', 'HappyCat', 'Schwefel', 'Sphere'], [3, 5, 5, 4, 6]):
             continue
         if plot_scenario != 'sfbo_vs_mfbo':
             if regression_type == 'Sogpr' and data_initial_doe_size_hf != 64:
@@ -685,72 +698,118 @@ if __name__ == '__main__':
                 random_search='sobol' in plot_scenario,
             )
 
-            if plot_scenario == 'sfbo_vs_adaptive_table':
+            if plot_scenario in ['sfbo_vs_adaptive_table', 'mfbo_vs_adaptive_table']:
+
                 BO_stats = [value for (key, value) in c_min_stats_dict.items(
                 ) if 'BO(' in key]
-                BO_stats_median = np.median(BO_stats, axis=0)
 
-                BO_Mat_stats = [value for (key, value) in c_min_stats_dict.items(
-                ) if 'BO(' in key and 'Mat.' in key]
-                BO_Mat_stats_median = np.median(BO_stats, axis=0)
-
-                BO_LogEI_stats = [value for (key, value) in c_min_stats_dict.items(
-                ) if 'BO(' in key and 'LogEI' in key]
-                BO_LogEI_stats_median = np.median(BO_stats, axis=0)
-
-                BO_adaptive_keys = [key for (key, _) in c_min_stats_dict.items(
-                ) if 'BO(' not in key]
-
-                BO_adaptive_improvement_stats = []
+                BO_adaptive_improvement_stats = {}
+                BO_GPi_stats = []
                 for (key, value) in c_min_stats_dict.items():
                     if 'BO(' not in key:
                         if 'GPi' in key and 'Ada' in key:
-                            BO_adaptive_improvement_stats_value = np.median(
-                                100 * (1 - np.array(value) / BO_stats_median), axis=-1)
-                        elif 'GPi' in key:
-                            BO_adaptive_improvement_stats_value = np.median(
-                                100 * (1 - np.array(value) / BO_LogEI_stats_median), axis=-1)
+                            BO_stats_median = np.median(BO_stats, axis=0)
                         else:
-                            BO_adaptive_improvement_stats_value = np.median(
-                                100 * (1 - np.array(value) / BO_Mat_stats_median), axis=-1)
+                            for acq_name in ['LogEI', 'LogPI', 'UCB']:
+                                if acq_name in key:
+                                    BO_acq_stats = [value for (key, value) in c_min_stats_dict.items(
+                                    ) if 'BO(' in key and acq_name in key]
+                                    BO_stats_median = np.median(
+                                        BO_acq_stats, axis=0)
+                            for covar_name in ['RBF', 'Mat.', 'RQ']:
+                                if covar_name in key:
+                                    BO_covar_stats = [value for (key, value) in c_min_stats_dict.items(
+                                    ) if 'BO(' in key and covar_name in key]
+                                    BO_stats_median = np.median(
+                                        BO_covar_stats, axis=0)
 
-                        if 'GPi' in key:
-                            model_init = 'GPi'
-                        else:
-                            model_init = 'No GPi'
+                        BO_adaptive_improvement_stats_value = np.median(
+                            100 * (1 - np.array(value) / BO_stats_median), axis=-1)
+                        BO_adaptive_improvement_stats[key] = BO_adaptive_improvement_stats_value
 
-                        if 'iAda' in key:
-                            adaptivity = 'iAda'
-                        elif 'Ada' in key:
-                            adaptivity = 'Ada'
-                        else:
-                            adaptivity = 'No Ada'
+                if plot_scenario == 'mfbo_vs_adaptive_table':
+                    sels = ['$\mathrm{Sel}_{\mathrm{Cat}}$', '']
+                elif plot_scenario == 'sfbo_vs_adaptive_table':
+                    sels = ['$\mathrm{Sel}_{\mathrm{Cat}}$',
+                            '$\mathrm{Sel}_{U}$', '']
 
-                        if '$\mathrm{Sel}_{\mathrm{Cat}}$' in key:
-                            sel = '$\mathrm{Sel}_{\mathrm{Cat}}$'
-                        elif '$\mathrm{Sel}_{U}$' in key:
-                            sel = '$\mathrm{Sel}_{U}$'
-                        else:
-                            sel = ''
+                for model_init in ['No GPi', 'GPi']:
+                    for adaptivity in ['No Ada', 'Ada', 'iAda']:
+                        for sel in sels:
+                            if model_init == 'No GPi' and adaptivity == 'No Ada' and sel != '':
+                                continue
+                            if bool(adaptivity == 'No Ada') ^ bool(sel == ''):
+                                continue
 
-                        BO_adaptive_improvement_stats.append(
-                            BO_adaptive_improvement_stats_value)
-                        index_tuples_list_fig.append(
-                            (
-                                '%s-%dD' % (data_fun_name,
-                                            data_dimensionality),
-                                model_init,
-                                adaptivity,
-                                sel,
+                            index_tuples_list_fig.append(
+                                (
+                                    '%s-%dD' % (data_fun_name,
+                                                data_dimensionality),
+                                    model_init,
+                                    adaptivity,
+                                    sel,
+                                )
                             )
-                        )
 
-                BO_adaptive_improvement_stats = [
-                    np.zeros(5)] + BO_adaptive_improvement_stats[5:] + BO_adaptive_improvement_stats[:5]
-                index_tuples_list_fig = [('%s-%dD' % (data_fun_name, data_dimensionality),
-                                          'No GPi', 'No Ada', '',)] + index_tuples_list_fig[5:] + index_tuples_list_fig[:5]
+                BO_adaptive_category_improvement_stats = []
+                for index_tuple in index_tuples_list_fig:
+                    if 'GPi' in index_tuple and 'Ada' in index_tuple or 'iAda' in index_tuple:
+                        if 'Ada' in index_tuple:
+                            if '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in index_tuple:
+                                BO_GPi_Ada_Cat_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                                ) if 'BO-GPi-Ada(' in key and '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in key]
+                                BO_adaptive_category_improvement_stats.append(np.median(
+                                    BO_GPi_Ada_Cat_stats, axis=0))
+                            elif '$\\mathrm{Sel}_{U}$' in index_tuple:
+                                BO_GPi_Ada_U_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                                ) if 'BO-GPi-Ada(' in key and '$\\mathrm{Sel}_{U}$' in key]
+                                BO_adaptive_category_improvement_stats.append(np.median(
+                                    BO_GPi_Ada_U_stats, axis=0))
+                        elif 'iAda' in index_tuple:
+                            if '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in index_tuple:
+                                BO_GPi_iAda_Cat_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                                ) if 'BO-GPi-iAda(' in key and '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in key]
+                                BO_adaptive_category_improvement_stats.append(np.median(
+                                    BO_GPi_iAda_Cat_stats, axis=0))
+                            elif '$\\mathrm{Sel}_{U}$' in index_tuple:
+                                BO_GPi_iAda_U_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                                ) if 'BO-GPi-iAda(' in key and '$\\mathrm{Sel}_{U}$' in key]
+                                BO_adaptive_category_improvement_stats.append(np.median(
+                                    BO_GPi_iAda_U_stats, axis=0))
+                    elif 'GPi' in index_tuple:
+                        BO_GPi_stats = [value for (
+                            key, value) in BO_adaptive_improvement_stats.items() if 'BO-GPi(' in key]
+                        BO_adaptive_category_improvement_stats.append(np.median(
+                            BO_GPi_stats, axis=0))
+                    elif 'Ada' in index_tuple:
+                        if '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in index_tuple:
+                            BO_Ada_Cat_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                            ) if 'BO-Ada(' in key and '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in key]
+                            BO_adaptive_category_improvement_stats.append(np.median(
+                                BO_Ada_Cat_stats, axis=0))
+                        elif '$\\mathrm{Sel}_{U}$' in index_tuple:
+                            BO_Ada_U_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                            ) if 'BO-Ada(' in key and '$\\mathrm{Sel}_{U}$' in key]
+                            BO_adaptive_category_improvement_stats.append(np.median(
+                                BO_Ada_U_stats, axis=0))
+                    elif 'iAda' in index_tuple:
+                        if '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in index_tuple:
+                            BO_iAda_Cat_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                            ) if 'BO-iAda(' in key and '$\\mathrm{Sel}_{\\mathrm{Cat}}$' in key]
+                            BO_adaptive_category_improvement_stats.append(np.median(
+                                BO_iAda_Cat_stats, axis=0))
+                        elif '$\\mathrm{Sel}_{U}$' in index_tuple:
+                            BO_iAda_U_stats = [value for (key, value) in BO_adaptive_improvement_stats.items(
+                            ) if 'BO-iAda(' in key and '$\\mathrm{Sel}_{U}$' in key]
+                            BO_adaptive_category_improvement_stats.append(np.median(
+                                BO_iAda_U_stats, axis=0))
+                    else:
+                        BO_adaptive_category_improvement_stats.append(
+                            np.zeros(5))
 
-                table_data_list.append(BO_adaptive_improvement_stats)
+                BO_adaptive_category_improvement_stats
+
+                table_data_list.append(BO_adaptive_category_improvement_stats)
                 index_tuples_list.append(index_tuples_list_fig)
 
             if plot_scenario == 'sfbo_vs_mfbo':
@@ -789,8 +848,9 @@ if __name__ == '__main__':
                 "/home/leoguo/GitHub/MFB/studies/benchmark_bo/postprocess_v15/img/obj_%s_%s.svg" % (plot_scenario, str(
                     fig_parameter_config))
             )
-    if plot_scenario in ['sfbo_vs_adaptive_table', 'sfbo_vs_mfbo']:
-        if plot_scenario == 'sfbo_vs_adaptive_table':
+    if plot_scenario in ['sfbo_vs_adaptive_table', 'mfbo_vs_adaptive_table', 'sfbo_vs_mfbo']:
+        # if plot_scenario in ['sfbo_vs_adaptive_table', 'sfbo_vs_mfbo']:
+        if plot_scenario != 'sfbo_vs_mfbo':
             index_tuples_list = [a for b in index_tuples_list for a in b]
             table_data_list = [a for b in table_data_list for a in b]
             index_names = ('Objective', 'Model init.', 'Adaptivity',
@@ -823,4 +883,4 @@ if __name__ == '__main__':
             hrules=True,
         )
 
-    # plt.show()
+    plt.show()
