@@ -33,7 +33,18 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
     # design
     regression_type = design.get('regression_type')
     regression_covar_base_name = design.get('regression_covar_base_name')
+    regression_gp_initialization = design.get('regression_gp_initialization')
+    optimization_hyperparameter_selection = design.get(
+        'optimization_hyperparameter_selection')
     optimization_acquisition_type = design.get('optimization_acquisition_type')
+    optimization_input_distance_threshold = design.get(
+        'optimization_input_distance_threshold')
+    optimization_input_distance_threshold_end = design.get(
+        'optimization_input_distance_threshold_end')
+    optimization_input_distance_threshold_lf = design.get(
+        'optimization_input_distance_threshold_lf')
+    optimization_input_distance_threshold_end_lf = design.get(
+        'optimization_input_distance_threshold_end_lf')
 
     # hyper
     data_dimensionality = hyperparameters.data.dimensionality
@@ -41,16 +52,16 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
     data_low_fidelity_parameter = hyperparameters.data.low_fidelity_parameter
     data_high_fidelity_parameter = hyperparameters.data.high_fidelity_parameter
     regression_seed = hyperparameters.regression.seed
-    regression_gp_initialization = hyperparameters.regression.gp_initialization
+    # regression_gp_initialization = hyperparameters.regression.gp_initialization
     optimization_objective_name = hyperparameters.optimization.objective_name
     optimization_lf_cost = hyperparameters.optimization.lf_cost
     optimization_iterations = hyperparameters.optimization.iterations
     optimization_budget = hyperparameters.optimization.budget
-    optimization_hyperparameter_selection = hyperparameters.optimization.hyperparameter_selection
-    optimization_input_distance_threshold = hyperparameters.optimization.input_distance_threshold
-    optimization_input_distance_threshold_end = hyperparameters.optimization.input_distance_threshold_end
-    optimization_input_distance_threshold_lf = hyperparameters.optimization.input_distance_threshold_lf
-    optimization_input_distance_threshold_end_lf = hyperparameters.optimization.input_distance_threshold_end_lf
+    # optimization_hyperparameter_selection = hyperparameters.optimization.hyperparameter_selection
+    # optimization_input_distance_threshold = hyperparameters.optimization.input_distance_threshold
+    # optimization_input_distance_threshold_end = hyperparameters.optimization.input_distance_threshold_end
+    # optimization_input_distance_threshold_lf = hyperparameters.optimization.input_distance_threshold_lf
+    # optimization_input_distance_threshold_end_lf = hyperparameters.optimization.input_distance_threshold_end_lf
 
     result = spinodal_opt(
         data_initial_doe=data_initial_doe,
