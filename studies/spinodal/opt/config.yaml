@@ -3,27 +3,76 @@ defaults:
 
 design:
   input_space:
+
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
         "Sogpr",
-        # "MultitaskGPR",
+        "MultitaskGPR",
         ]
+
     regression_covar_base_name:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        "RBFKernel",
-        # "MaternKernel",
+        # "RBFKernel",
+        "MaternKernel",
         # "RQKernel",
       ]
+
+    regression_gp_initialization:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "True",
+        "False",
+      ]
+
+    optimization_hyperparameter_selection:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          "fixed",
+          "multinomial",
+          # "random",
+        ]
+
     optimization_acquisition_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
         # "ProbabilityOfImprovement", # LogPI
-        # "ExpectedImprovement", # LogEI
+        "ExpectedImprovement", # LogEI
         # "UpperConfidenceBound",
         "adaptive",
         ]
+
+    optimization_input_distance_threshold: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "no_threshold",
+        "0.25",
+      ]
+
+    optimization_input_distance_threshold_end: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "fixed_threshold",
+        "adaptive_threshold",
+        # "1.5",
+      ]
+
+    optimization_input_distance_threshold_lf: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          "no_threshold",
+          "0.15",
+        ]
+
+    optimization_input_distance_threshold_end_lf: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          # "fixed_threshold",
+          "adaptive_threshold",
+          # "1.5",
+        ]
+
   output_space:
     Ro_rec:
       _target_: f3dasm.ContinuousParameter
@@ -50,13 +99,13 @@ hyperparameters:
     iterations: 1
     budget: 1
     # hyperparameter_selection: "fixed"
-    hyperparameter_selection: "multinomial"
+    # hyperparameter_selection: "multinomial"
     # input_distance_threshold: "no_threshold"
-    input_distance_threshold: 0.25
-    input_distance_threshold_end: "adaptive_threshold"
+    # input_distance_threshold: 0.25
+    # input_distance_threshold_end: "adaptive_threshold"
     # input_distance_threshold_lf: "no_threshold"
-    input_distance_threshold_lf: 0.15
-    input_distance_threshold_end_lf: "fixed_threshold"
+    # input_distance_threshold_lf: 0.15
+    # input_distance_threshold_end_lf: "fixed_threshold"
 
 hpc:
   jobid: 0
