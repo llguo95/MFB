@@ -200,12 +200,12 @@ def spinodal_opt(
         log=True,
     )
 
+    if optimization_acquisition_type == 'adaptive':
+        optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
+
     if regression_type == "Sogpr":
         optimization_iterations = optimization_budget
         optimization_budget = None
-
-        if optimization_acquisition_type == 'adaptive':
-            optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
 
         optimization_acquisition_class = getattr(
             mfb.machinelearning.acquisition_functions, optimization_acquisition_type
@@ -217,12 +217,12 @@ def spinodal_opt(
         # optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         # optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
 
-        optimization_acquisition_type = 'VF' + optimization_acquisition_type
-        if optimization_acquisition_type == 'adaptive':
-            optimization_acquisition_type = 'VFUpperConfidenceBound'  # placeholder
+        # optimization_acquisition_type = 'VF' + optimization_acquisition_type
+        # if optimization_acquisition_type == 'adaptive':
+        #     optimization_acquisition_type = 'VFUpperConfidenceBound'  # placeholder
 
         optimization_acquisition_class = getattr(
-            mfb.machinelearning.acquisition_functions, optimization_acquisition_type
+            mfb.machinelearning.acquisition_functions, 'VF' + optimization_acquisition_type
         )
         optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
