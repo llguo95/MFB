@@ -151,9 +151,17 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
         else:
             df = pd.read_csv(path + '.csv', header=[0, 1], index_col=0)
-            df.loc[len(df.index)] = np.hstack(
+            # df.loc[len(df.index)] = np.hstack(
+            #     (new_x, new_obj)
+            # ).flatten()
+
+            new_row = np.hstack(
                 (new_x, new_obj)
             ).flatten()
+
+            df = pd.concat(
+                [df, pd.DataFrame([new_row], columns=df.columns)], ignore_index=True)
+
         df.to_csv(path + '.csv')
 
         return path

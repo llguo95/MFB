@@ -33,7 +33,7 @@ def benchmark_bo_function(
     data_seed = design.get('data_seed')
     data_aug_coeff = design.get('data_aug_coeff')
     data_hf_aug_coeff = design.get('data_hf_aug_coeff')
-    data_dimensionality = design.get('data_dimensionality')
+    data_dimensionality = int(design.get('data_dimensionality'))
     data_initial_doe_size_hf = design.get('data_initial_doe_size_hf')
     data_initial_doe_size_lf = design.get('data_initial_doe_size_lf')
 
