@@ -361,3 +361,7 @@ design:
 
 hpc:
   jobid: 0
+
+slurm:
+  arrayid: 0
+  jobid: '0'
