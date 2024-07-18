@@ -82,42 +82,68 @@ def plot_S1_convergence(dim, X, Y, sp,):
     fig.tight_layout()
 
 
-def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol=False,):
-    r"""Function to build N * (D + 2) quantity of D-dimensional Saltelli-Sobol' 
-        variance-based analysis samples given N quantity of 2 * D-dimensional 
+def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol=False, form='wide'):
+    r"""Function to build N * (D + 2) quantity of D-dimensional Saltelli-Sobol'
+        variance-based analysis samples given N quantity of 2 * D-dimensional
         quasi-randomly distributed samples.
     Args:
-        N: number of experimental designs
+        N: number of (quasi-random) experimental designs
         D: number of parameters in each design
-        groups: (optional) list of str indicating which group each design 
+        groups: (optional) list of str indicating which group each design
             variable belongs to
         seed: (optional) seed for permuting half of the Sobol' samples
         return_sobol: (optional bool) generate and return (unmixed) Sobol' samples
             of shape qr_sequence.shape
+        form: (optional) design matrix construction method. 'wide' indicates
+            the standard method presented in [1].
     Returns:
-        qr_sequence: (2 * N, D)-shaped aggregation numpy array with 
-            quasi-randomly distributed samples used to construct 
+        qr_sequence: (2 * N, D)-shaped aggregation numpy array with
+            quasi-randomly distributed samples used to construct
             saltelli_sequence
         saltelli_sequence: (N * (D + 2), D)-shaped numpy array as constructed
             in [1]
 
-    [1] Saltelli, Andrea, et al. "Variance based sensitivity analysis of model 
-        output. Design and estimator for the total sensitivity index." 
+    [1] Saltelli, Andrea, et al. "Variance based sensitivity analysis of model
+        output. Design and estimator for the total sensitivity index."
         Computer physics communications 181.2 (2010): 259-270.
     """
 
-    data_parameter_domain = f3dasm.make_nd_continuous_domain(
-        bounds=np.tile([0.0, 1.0], (2 * D, 1)),
-        dimensionality=2 * D,
+    np.random.seed(seed=0)
+
+    if form == 'wide':
+        data_parameter_domain = f3dasm.make_nd_continuous_domain(
+            bounds=np.tile([0.0, 1.0], (2 * D, 1)),
+            dimensionality=2 * D,
+        )
+
+        sampler = SobolSequence_torch(
+            design=data_parameter_domain, seed=seed
+        )
+        base_sequence = sampler.sample_continuous(numsamples=N)
+
+    elif form == 'long':
+        data_parameter_domain = f3dasm.make_nd_continuous_domain(
+            bounds=np.tile([0.0, 1.0], (D, 1)),
+            dimensionality=D,
+        )
+
+        sampler = SobolSequence_torch(
+            design=data_parameter_domain, seed=seed
+        )
+        base_sequence_double = sampler.sample_continuous(numsamples=2 * N)
+
+        base_sequence = np.hstack(
+            (np.random.permutation(base_sequence_double[:N]),
+             np.random.permutation(base_sequence_double[N:]))
+            # (base_sequence_double[:N],
+            #  base_sequence_double[N:])
+        )
+
+    qr_sequence = np.vstack(
+        (base_sequence[:, :D], base_sequence[:, D:])
     )
 
-    sampler = SobolSequence_torch(
-        design=data_parameter_domain, seed=seed
-    )
-    base_sequence = sampler.sample_continuous(numsamples=N)
-
-    qr_sequence = np.vstack((base_sequence[:, :D], base_sequence[:, D:]))
-
+    # Constructing the Saltelli ("design mixing") sequence
     if not groups:
         Dg = D
     else:
