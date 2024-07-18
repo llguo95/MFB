@@ -251,6 +251,50 @@ class PermDBeta(PyBenchFunction):
         return res
 
 
+class SobolGstar(PyBenchFunction):
+    name = "Sobol G star"
+    continuous = True
+    convex = False
+    separable = False
+    differentiable = True
+    multimodal = True
+    randomized_term = False
+    parametric = True
+
+    @classmethod
+    def is_dim_compatible(cls, d):
+        assert (d is None) or (
+            isinstance(d, int) and (not d < 0)
+        ), "The dimension d must be None or a positive integer"
+        return (d is None) or (d > 0)
+
+    def _set_parameters(self):
+        d = self.dimensionality
+        self.input_domain = np.array([[0, 1] for _ in range(d)])
+
+        np.random.seed(self.seed)
+        self.a = np.random.gamma(shape=2, scale=2, size=self.dimensionality)
+        self.alpha = np.random.gamma(
+            shape=2, scale=2, size=self.dimensionality)
+        self.delta = np.random.rand(self.dimensionality)
+
+    def get_param(self):
+        return {"a": self.a, "alpha": self.alpha, "delta": self.delta}
+
+    def get_global_minimum(self, d):
+        X = np.array([0.5 for _ in range(d)])
+        return (self._retrieve_original_input(X), self(
+            self._retrieve_original_input(X)
+        ))
+
+    def evaluate(self, X):
+        res = np.prod(
+            ((1 + self.alpha) * np.abs(2 * (X + self.delta -
+                                            np.floor(X + self.delta)) - 1) ** self.alpha + self.a) / (1 + self.a)
+        )
+        return res
+
+
 # Extend f3dasm FUNCTIONS list to include function classes defined above
 FUNCTIONS.extend(
     [
@@ -260,5 +304,6 @@ FUNCTIONS.extend(
         PermZeroDBeta,
         PermDBeta,
         Schwefel2_22,
+        SobolGstar,
     ]
 )
