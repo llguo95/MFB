@@ -3,8 +3,7 @@ import os
 import shutil
 import f3dasm
 import hydra
-import numpy as np
-import mfb
+import pandas as pd
 from spinodal_script import spinodal_function
 import time
 
@@ -14,23 +13,43 @@ def main(config):
     if config.hpc.jobid == 0:
         """Block 1: Design of Experiment"""
 
-        # Filling the design space
+        # Building (Saltelli) sampler
         sampler = f3dasm.sampling.Sampler.from_yaml(config)
-        data = f3dasm.ExperimentData.from_sampling(sampler)
+
+        # Sampling from the sampler
+        data_gen = f3dasm.ExperimentData.from_sampling(sampler)
+
+        # Set to True if you want to filter your doe
+        filter = False
+
+        if filter:
+            design = f3dasm.Domain.from_yaml(yaml=config.design)
+            data = f3dasm.ExperimentData(design=design)
+            data.add_numpy_arrays(data_gen.data.data.iloc[:1].input)
+
+        else:
+            data = data_gen
 
         # Save input data
         input_data = data.get_input_data()
-        input_data.to_csv('ssa_designs_seed%d.csv' % config.sampler.seed)
+        input_data.to_csv('input_data.csv')
 
         """Block 2: Data Generation"""
 
         # Execute the data generation function
-        data.run(spinodal_function, mode='cluster',
-                 kwargs={"pbs_jobid": config.pbs_jobid})
+        while True:
+            try:
+                data.run(spinodal_function, mode='cluster',
+                         kwargs={"pbs_jobid": config.pbs_jobid})
+            except:
+                continue
+            else:
+                break
 
     # In any other case, the design has already been made
     # Therefore, load it from disk and run my_function on it.
     elif config.hpc.jobid > 0:
+        time.sleep(int(config.hpc.jobid))
         # Retrieve the file from disk
         data = None
         while data is None:
@@ -41,9 +60,14 @@ def main(config):
                 time.sleep(5)
                 pass
 
-        data = f3dasm.ExperimentData.from_file()
-        data.run(spinodal_function, mode='cluster',
-                 kwargs={"pbs_jobid": config.pbs_jobid})
+        while True:
+            try:
+                data.run(spinodal_function, mode='cluster',
+                         kwargs={"pbs_jobid": config.pbs_jobid})
+            except:
+                continue
+            else:
+                break
 
 
 if __name__ == "__main__":
