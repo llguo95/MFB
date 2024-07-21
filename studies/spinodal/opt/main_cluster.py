@@ -31,7 +31,7 @@ def main(config):
         # )
 
         df_input = pd.DataFrame(
-            columns=data.data.data.columns[:-4],
+            columns=data.data.data.columns[:-3],
             data=list(itertools.product(
                 *[parameter.categories for _, parameter in design.input_space.items()])),
         )

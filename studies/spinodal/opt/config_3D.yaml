@@ -1,0 +1,113 @@
+defaults:
+  - override hydra/job_logging: custom
+
+design:
+  input_space:
+
+    regression_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "Sogpr",
+        # "MultitaskGPR",
+        ]
+
+    regression_covar_base_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "RBFKernel",
+        "MaternKernel",
+        # "RQKernel",
+      ]
+
+    regression_gp_initialization:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "True",
+        "False",
+      ]
+
+    optimization_hyperparameter_selection:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          "fixed",
+          # "multinomial",
+          # "random",
+        ]
+
+    optimization_acquisition_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "ProbabilityOfImprovement", # LogPI
+        "ExpectedImprovement", # LogEI
+        # "UpperConfidenceBound",
+        # "adaptive",
+        ]
+
+    optimization_input_distance_threshold: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        "no_threshold",
+        "0.25",
+      ]
+
+    optimization_input_distance_threshold_end: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+        # "fixed_threshold",
+        "adaptive_threshold",
+        # "1.5",
+      ]
+
+    optimization_input_distance_threshold_lf: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          "no_threshold",
+          "0.15",
+        ]
+
+    optimization_input_distance_threshold_end_lf: 
+      _target_: f3dasm.CategoricalParameter
+      categories: [
+          # "fixed_threshold",
+          "adaptive_threshold",
+          # "1.5",
+        ]
+
+  output_space:
+    # Ro_rec:
+    #   _target_: f3dasm.ContinuousParameter
+    Theta_1_rec:
+      _target_: f3dasm.ContinuousParameter
+    Theta_2_rec:
+      _target_: f3dasm.ContinuousParameter
+    Theta_3_rec:
+      _target_: f3dasm.ContinuousParameter
+
+hyperparameters:
+  data:
+    fidelity_parameter_name: "res"
+    low_fidelity_parameter: 20
+    high_fidelity_parameter: 30
+    dimensionality: 3
+  regression:
+    seed: 0
+    # gp_initialization: True
+    # gp_initialization: False
+  optimization:
+    objective_name: "EA"
+    lf_cost: 0.16
+    iterations: 1
+    budget: 1
+    # hyperparameter_selection: "fixed"
+    # hyperparameter_selection: "multinomial"
+    # input_distance_threshold: "no_threshold"
+    # input_distance_threshold: 0.25
+    # input_distance_threshold_end: "adaptive_threshold"
+    # input_distance_threshold_lf: "no_threshold"
+    # input_distance_threshold_lf: 0.15
+    # input_distance_threshold_end_lf: "fixed_threshold"
+
+hpc:
+  jobid: 0
+
+pbs_jobid: '0'
