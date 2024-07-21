@@ -25,6 +25,9 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
         header=[0, 1], index_col=0
     )
 
+    data_initial_doe = data_initial_doe[data_initial_doe.output.EA != 'ERROR'].reset_index(
+        drop=True)
+
     # data_path = [
     #     Path(__file__).parent / 'data_lf',
     #     Path(__file__).parent / 'data_hf',
@@ -279,7 +282,7 @@ def spinodal_opt(
 
         output_arr = data_initial_doe.output[
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
-        ][optimization_objective_name].values[:, None]
+        ][optimization_objective_name].values[:, None].astype(float)
 
         input_arr = data_initial_doe.input[
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
