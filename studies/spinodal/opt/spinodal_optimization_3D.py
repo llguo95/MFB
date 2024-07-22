@@ -395,7 +395,7 @@ class SpinodalFunction(f3dasm.Function):
 
         Objective = 0.
         while bool(Objective == 0.) or bool(Objective == 'ERROR'):
-            input_x_fid = np.insert(input_x, 1, self.res)
+            input_x_fid = np.insert(input_x, 0, self.res)
             input_x_fid = np.insert(input_x_fid, 0, 0.3)
 
             output, _ = spinodal_objective(
