@@ -129,7 +129,8 @@ def spinodal_objective(
     # Extracting the output value(s).
     if os.path.isfile(Output_Temp):
         Objective = np.loadtxt(Output_Temp)
-        logging.info("Objective found: %s" % str(Objective))
+        logging.info("job %d Objective found: %s" %
+                     (jobnumber, str(Objective)))
     else:
         Objective = ['ERROR'] * 5
         logging.error("Objective not found.")
