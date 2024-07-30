@@ -16,7 +16,7 @@ from spinodal_script import spinodal_objective  # NOQA
 def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobid):
 
     data_initial_doe = pd.read_csv(
-        str(Path(__file__).parent / 'data_combined.csv'),
+        str(Path(__file__).parent / 'data_combined_3D.csv'),
         header=[0, 1], index_col=0
     )
 
