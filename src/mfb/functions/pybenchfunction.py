@@ -282,7 +282,7 @@ class SobolGstar(PyBenchFunction):
         return {"a": self.a, "alpha": self.alpha, "delta": self.delta}
 
     def get_global_minimum(self, d):
-        X = np.array([0.5 for _ in range(d)])
+        X = .5 - self.delta + (.5 - self.delta < 0)
         return (self._retrieve_original_input(X), self(
             self._retrieve_original_input(X)
         ))
