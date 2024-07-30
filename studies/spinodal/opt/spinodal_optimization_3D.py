@@ -15,11 +15,6 @@ from spinodal_script import spinodal_objective  # NOQA
 
 def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobid):
 
-    # data_initial_doe = pd.read_csv(
-    #     "/home/leoguo/GitHub/MFB/studies/spinodal/opt/initial_doe_data_res_mf.csv",
-    #     header=[0, 1], index_col=0
-    # )
-
     data_initial_doe = pd.read_csv(
         str(Path(__file__).parent / 'data_combined.csv'),
         header=[0, 1], index_col=0
@@ -27,11 +22,6 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
 
     data_initial_doe = data_initial_doe[data_initial_doe.output.EA != 'ERROR'].reset_index(
         drop=True)
-
-    # data_path = [
-    #     Path(__file__).parent / 'data_lf',
-    #     Path(__file__).parent / 'data_hf',
-    # ]
 
     # design
     regression_type = design.get('regression_type')
@@ -288,7 +278,12 @@ def spinodal_opt(
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
         ].drop([data_fidelity_parameter_name, 'scale_factor', 'time_max', 'time_step'], axis=1).values
 
-        samples_fidelity.add_numpy_arrays(input_arr, output_arr)
+        if regression_type != "Sogpr" and fidelity_parameter == data_high_fidelity_parameter:
+            samples_fidelity.add_numpy_arrays(
+                input_arr[:len(output_arr) // 2], output_arr[:len(output_arr) // 2])
+        else:
+            samples_fidelity.add_numpy_arrays(input_arr, output_arr)
+
         optimization_fidelity_initial_does.append(samples_fidelity)
 
     if regression_type == "Sogpr":
