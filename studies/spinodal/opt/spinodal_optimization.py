@@ -21,7 +21,7 @@ def spinodal_opt_function(design: f3dasm.Design, hyperparameters: dict, pbs_jobi
     # )
 
     data_initial_doe = pd.read_csv(
-        str(Path(__file__).parent / 'data_combined_v1.csv'),
+        str(Path(__file__).parent / 'data_combined_4D.csv'),
         header=[0, 1], index_col=0
     )
 
