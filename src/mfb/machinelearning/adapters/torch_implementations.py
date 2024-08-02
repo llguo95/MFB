@@ -283,8 +283,8 @@ class TorchGPRegressor(Regressor):
                         #         )
                         #     )
 
-            model.likelihood.noise_covar.raw_noise_constraint = gpytorch.constraints.GreaterThan(
-                1e-4)
+            # model.likelihood.noise_covar.raw_noise_constraint = gpytorch.constraints.GreaterThan(
+            #     1e-4)
 
             # Get into training mode to find optimal model hyperparameters
             model.train()
