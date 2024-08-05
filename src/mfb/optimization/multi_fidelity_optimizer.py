@@ -246,7 +246,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             )
 
             # Optimize the multi-fidelity acquisition and return new values
-            new_x, cost, fid = optimize_multifidelity_acquisition(
+            new_x, fid = optimize_multifidelity_acquisition(
                 multifidelity_acq_f=acquisition,
                 multifidelity_function=self.multifidelity_function,
                 dimensionality=self.dimensionality,
@@ -313,7 +313,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 )
 
                 # Determine new points to be added to GP training data
-                new_x, cost, fid = optimize_multifidelity_acquisition(
+                new_x, fid = optimize_multifidelity_acquisition(
                     multifidelity_acq_f=acquisition,
                     multifidelity_function=self.multifidelity_function,
                     dimensionality=self.dimensionality,
@@ -454,7 +454,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_end_lf in ['fixed_threshold', 'adaptive_threshold']:
                 self.parameter.input_distance_threshold_lf = threshold_lf
 
-        return new_x, cost, fid
+        return new_x, fid
 
     def _test_train_split(self, n_splits=[5, 5]):
         self.train_data = []
@@ -696,7 +696,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         )
 
         # Select new design parameter candidate
-        new_x_scaled, cost, fid = self._select_new_candidate(
+        new_x_scaled, fid = self._select_new_candidate(
             surrogate=surrogate,
             model_lf=model_lf,
             vf_weights=vf_weights,
@@ -738,7 +738,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         # return new_x, new_obj, cost, fid, surrogate, surrogate_lf, acquisition, self.scalers
         surrogate_lf = None
-        return new_x, new_obj, cost, fid, surrogate, surrogate_lf, self.scalers
+        return new_x, new_obj, fid, surrogate, surrogate_lf, self.scalers
 
     def recommend(self, multifidelity_function):
         """Method to provide high-fidelity design parameter
@@ -871,7 +871,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
                 self._update_selection()
 
-                x, y, cost, fid, surrogate, surrogate_lf, scalers = self.update_step(
+                x, y, fid, surrogate, surrogate_lf, scalers = self.update_step(
                     multifidelity_function=multifidelity_function,
                     jobnumber=jobnumber,
                     iteration=i,
@@ -929,6 +929,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 self.add_iteration_to_data(x, y, fid)
 
                 # Update cumulative cost
+                cost = self.multifidelity_function.costs[fid]
                 cumulative_cost += cost
             else:
                 # Stop optimizing when budget has been exceeded

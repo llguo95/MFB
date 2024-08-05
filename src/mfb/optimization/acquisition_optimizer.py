@@ -227,7 +227,8 @@ def optimize_multifidelity_acquisition(
         new_fid = np.argmax(acq_val_fids)
 
     # Determine the new cost and candidate input
-    new_cost = multifidelity_function.costs[new_fid]
+    # new_cost = multifidelity_function.costs[new_fid]
     new_x = new_x_fids[new_fid]
 
-    return new_x, new_cost, new_fid
+    # return new_x, new_cost, new_fid
+    return new_x, new_fid
