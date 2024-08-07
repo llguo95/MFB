@@ -1,0 +1,183 @@
+defaults:
+  - override hydra/job_logging: custom.yaml
+
+
+dimensionality_categories: [
+  # "3",
+  "4",
+]
+regression_seed_categories: [
+  "0", 
+  "1", 
+  "2", 
+  "3", 
+  "4",
+  # "5",
+  # "6",
+  # "7",
+  # "8",
+  # "9",
+]
+
+data_training_size_lf_categories: [
+  "8",
+  "16",
+  "24",
+  "32",
+  "40",
+  "48",
+  "56",
+  # "36",
+  # "44",
+  # "52",
+  # "60",
+  # "64",
+  # "68",
+  # "76",
+]
+
+data_training_size_hf_categories: [
+  "4",
+  "8",
+  "12",
+  "16",
+  "20",
+  "24",
+  "28",
+  # "32",
+  # "40",
+  # "44",
+  # "48",
+  # "52",
+  # "56",
+  # "60",
+  # "64",
+]
+
+regression_type_categories: [
+  "Sogpr",
+  # "Cokgj",
+  # "MultitaskGPR",
+  # "Cokgd",
+]
+
+regression_covar_base_name_categories: [
+  "RBFKernel",
+  "MaternKernel",
+  "RQKernel",
+]
+
+regression_noise_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_noise_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_outputscale_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_lengthscale_lf_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_noise_hf_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_outputscale_hf_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_lengthscale_hf_fix_categories : [
+  "0",
+  "1",
+]
+
+regression_rho_fix_categories : [
+  "0",
+  # "1",
+]
+
+regression_covar_factor_fix_categories : [
+  "0",
+  # "1",
+]
+
+design:
+  input_space:   
+  
+    data_dimensionality:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${dimensionality_categories}
+
+    data_training_size_lf:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${data_training_size_lf_categories}
+
+    data_training_size_hf:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${data_training_size_hf_categories}
+
+    regression_seed:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_seed_categories}
+
+    regression_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_type_categories}
+
+    regression_covar_base_name:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_covar_base_name_categories}
+    
+    regression_noise_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_noise_fix_categories}
+    
+    regression_noise_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_noise_lf_fix_categories}
+    
+    regression_outputscale_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_outputscale_lf_fix_categories}
+    
+    regression_lengthscale_lf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_lengthscale_lf_fix_categories}
+    
+    regression_noise_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_noise_hf_fix_categories}
+    
+    regression_outputscale_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_outputscale_hf_fix_categories}
+    
+    regression_lengthscale_hf_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_lengthscale_hf_fix_categories}
+    
+    regression_rho_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_rho_fix_categories}
+    
+    regression_covar_factor_fix:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${regression_covar_factor_fix_categories}
+
+  output_space:
+    r2:
+      _target_: f3dasm.ContinuousParameter
+
+hpc:
+  jobid: 0
