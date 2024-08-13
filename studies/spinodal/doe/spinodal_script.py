@@ -50,6 +50,7 @@ def spinodal_objective(
         jobnumber=0,
         iteration_number=0,
         pbs_jobid=0,
+        return_wd=False,
 ):
     logging.info(
         "job %d X (unscaled) at spinodal_objective %s" % (jobnumber, str(X))
@@ -135,4 +136,7 @@ def spinodal_objective(
         Objective = ['ERROR'] * 5
         logging.error("Objective not found.")
 
-    return Objective, simulation_time
+    if return_wd:
+        return Objective, simulation_time, work_directory
+    else:
+        return Objective, simulation_time

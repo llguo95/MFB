@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import os
 import torch
+import shutil
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'doe'))  # NOQA
@@ -393,13 +394,14 @@ class SpinodalFunction(f3dasm.Function):
             input_x_fid = np.insert(input_x, 0, self.res)
             input_x_fid = np.insert(input_x_fid, 0, 0.3)
 
-            output, _ = spinodal_objective(
+            output, _, work_directory = spinodal_objective(
                 X=input_x_fid,
                 time_step=self.time_step,
                 scale_factor=self.scale_factor,
                 jobnumber=self.jobnumber,
                 iteration_number=self.iteration_number,
                 pbs_jobid=self.pbs_jobid,
+                return_wd=True,
             )
 
             if self.objective == 'EA':
@@ -412,6 +414,10 @@ class SpinodalFunction(f3dasm.Function):
 
             if bool(Objective == 0.) or bool(Objective == 'ERROR'):
                 logging.error('Null objective. Retrying with a random design.')
+
+                shutil.rmtree(work_directory)
+                os.mkdir(work_directory)
+
                 input_x_scaled = np.random.rand(*input_x.shape)
                 input_x = self.scale_bounds[:, 0] + input_x_scaled * \
                     (self.scale_bounds[:, 1] - self.scale_bounds[:, 0])
