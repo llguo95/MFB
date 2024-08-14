@@ -394,7 +394,7 @@ class SpinodalFunction(f3dasm.Function):
             input_x_fid = np.insert(input_x, 0, self.res)
             input_x_fid = np.insert(input_x_fid, 0, 0.3)
 
-            output, _, work_directory = spinodal_objective(
+            output, _, work_directory, resources_directory = spinodal_objective(
                 X=input_x_fid,
                 time_step=self.time_step,
                 scale_factor=self.scale_factor,
@@ -417,6 +417,7 @@ class SpinodalFunction(f3dasm.Function):
 
                 shutil.rmtree(work_directory)
                 os.mkdir(work_directory)
+                shutil.copytree(src=resources_directory, dst=work_directory)
 
                 input_x_scaled = np.random.rand(*input_x.shape)
                 input_x = self.scale_bounds[:, 0] + input_x_scaled * \
