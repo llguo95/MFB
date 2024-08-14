@@ -137,6 +137,6 @@ def spinodal_objective(
         logging.error("Objective not found.")
 
     if return_wd:
-        return Objective, simulation_time, work_directory
+        return Objective, simulation_time, work_directory, resources_directory
     else:
         return Objective, simulation_time
