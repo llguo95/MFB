@@ -416,7 +416,6 @@ class SpinodalFunction(f3dasm.Function):
                 logging.error('Null objective. Retrying with a random design.')
 
                 shutil.rmtree(work_directory)
-                os.mkdir(work_directory)
                 shutil.copytree(src=resources_directory, dst=work_directory)
 
                 input_x_scaled = np.random.rand(*input_x.shape)
