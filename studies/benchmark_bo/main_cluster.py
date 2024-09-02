@@ -1,14 +1,14 @@
 import logging
 import f3dasm
 import hydra
-from benchmark_bo_script import benchmark_bo_function
+from benchmark_bo_script2 import benchmark_bo_function
 import time
 import pandas as pd
 import itertools
 import numpy as np
 
 
-@hydra.main(config_path=".", config_name="config")
+@hydra.main(config_path=".", config_name="config2")
 def main(config):
     # If it is the first job in the array,
     # first create the designspace, then execute my_function on the designs.
@@ -33,8 +33,7 @@ def main(config):
         df_input_filter2 = df_input.drop(
             df_input.loc[
                 (df_input.input.regression_type == "Sogpr") &
-                ((df_input.input.data_aug_coeff != "1.0") |
-                 (df_input.input.optimization_lf_cost != "1.0"))
+                (df_input.input.data_lf_cost != "1.0")
             ].index
         ).reset_index(drop=True)
 
@@ -42,8 +41,7 @@ def main(config):
             df_input_filter2.loc[
                 ((df_input_filter2.input.regression_type == "MultitaskGPR") |
                  (df_input_filter2.input.regression_type == "Cokgj")) &
-                ((df_input_filter2.input.data_aug_coeff == "1.0") | (
-                    df_input_filter2.input.optimization_lf_cost == "1.0"))
+                (df_input_filter2.input.data_lf_cost == "1.0")
             ].index
         ).reset_index(drop=True)
 
@@ -109,11 +107,11 @@ def main(config):
 
         df_input_filter15 = df_input_filter14.loc[
             (df_input_filter14.input.regression_type == 'Sogpr') | (
-                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.5) &
+                (df_input_filter14.input.data_lf_cost.astype(float) == 0.5) &
                 (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 64) |
-                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.25) &
+                (df_input_filter14.input.data_lf_cost.astype(float) == 0.25) &
                 (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 128) |
-                (df_input_filter14.input.optimization_lf_cost.astype(float) == 0.125) &
+                (df_input_filter14.input.data_lf_cost.astype(float) == 0.125) &
                 (df_input_filter14.input.data_initial_doe_size_lf.astype(int) == 256)
             )
         ].reset_index(drop=True)
@@ -129,7 +127,15 @@ def main(config):
             (df_input_filter16.input.optimization_acq_fidelity_terms == 'CR_corr')
         ].reset_index(drop=True)
 
-        data.add(data=df_input_filter17)
+        df_input_filter18 = df_input_filter17
+
+        df_input_filter19 = df_input_filter18.loc[
+            ((df_input_filter18.input.data_initial_doe_size_hf.astype(int) == 64) & (
+                df_input_filter18.input.data_reduction == 'no_reduction')) |
+            ((df_input_filter18.input.data_initial_doe_size_hf.astype(int) == 32) & (
+                df_input_filter18.input.data_reduction == 'S1min'))
+        ].reset_index(drop=True)
+        data.add(data=df_input_filter19)
 
         # Save input data
         input_data = data.get_input_data()

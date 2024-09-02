@@ -103,7 +103,7 @@ class NoiseInterpolator(_Augmentor):
     """Additive white noise data augmentor class
     """
 
-    def __init__(self, noise_var, aug_coeff) -> None:
+    def __init__(self, noise_var, aug_coeff=None) -> None:
         super().__init__()
         self.noise_var = noise_var
         self.aug_coeff = aug_coeff
@@ -113,15 +113,18 @@ class NoiseInterpolator(_Augmentor):
         """
         # Initialize and fit scaler
         scaler = StandardScaler()
-        scaler.fit(input_row)
-        # Scale the input
-        input_row_scaled = scaler.transform(input_row)
+        # Fit and scale the input
+        input_row_scaled = scaler.fit_transform(input_row)
         # Construct white noise of the same shape as the input
         noise = self.noise_var * np.random.randn(*input_row_scaled.shape)
-        # Convex combination of scaled input and
-        # input_row_scaled_augmented = self.aug_coeff * input_row_scaled \
-        input_row_scaled_augmented = input_row_scaled \
-            + (1 - self.aug_coeff) * noise
+
+        # Combine the scaled input and the noise
+        if self.aug_coeff is None:
+            input_row_scaled_augmented = input_row_scaled + noise
+        else:
+            input_row_scaled_augmented = input_row_scaled + \
+                (1 - self.aug_coeff) * noise
+
         # Scale the input back
         input_row_augmented = scaler.inverse_transform(
             input_row_scaled_augmented
@@ -130,6 +133,37 @@ class NoiseInterpolator(_Augmentor):
 
     def reverse_augment(self, output: np.ndarray) -> np.ndarray:
         return super().reverse_augment(output)
+
+
+class FixedCoordinateBaseFun(Function):
+
+    def __init__(self, seed=None, base_fun=None, base_dimensionality=None, fixed_dimension_array: np.ndarray = None,
+                 fixed_coordinate_array: np.ndarray = None, scale_bounds: np.ndarray = None,
+                 ):
+        super().__init__(seed)
+        self.base_fun: Function = base_fun
+        self.base_dimensionality = base_dimensionality
+        self.fixed_dimension_array = fixed_dimension_array
+        self.fixed_coordinate_array = fixed_coordinate_array
+        self.scale_bounds = scale_bounds
+
+    def get_name(self):
+        return self.base_fun.get_name()
+
+    def __call__(self, input_x: np.ndarray):
+
+        free_dimension_array = np.array([i for i in range(
+            self.base_dimensionality) if i not in self.fixed_dimension_array])
+
+        input_x_augmented = np.zeros(
+            shape=(len(input_x), self.base_dimensionality))
+
+        input_x_augmented[:, free_dimension_array] = input_x
+        input_x_augmented[:,
+                          self.fixed_dimension_array] += self.fixed_coordinate_array
+
+        res = self.base_fun(input_x=input_x_augmented)
+        return res
 
 
 class NoisyBaseFun(Function):
@@ -146,6 +180,9 @@ class NoisyBaseFun(Function):
         self.noise_augmentor: NoiseInterpolator = noise_augmentor
         self.scale_bounds = base_fun.scale_bounds
         self.name = base_fun.name
+
+    def get_name(self):
+        return self.base_fun.get_name()
 
     def __call__(self, input_x: np.ndarray):
         res = self.noise_augmentor.augment(input_row=self.base_fun(input_x))
