@@ -4,7 +4,7 @@
 # Local
 from .function import MultiFidelityFunction
 from .fidelity_augmentors import \
-    NoiseInterpolator, NoisyBaseFun, Scale, Warp, BiasedBaseFun
+    NoiseInterpolator, NoisyBaseFun, Scale, Warp, BiasedBaseFun, FixedCoordinateBaseFun
 from . import pybenchfunction
 from .pybenchfunction import FUNCTIONS
 # from .wirebond_function import *

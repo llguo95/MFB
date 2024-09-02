@@ -58,6 +58,15 @@ class SaltelliSequence_torch(f3dasm.Sampler):
         super().__init__(design, seed, number_of_samples)
         self.scramble = scramble
 
+    def get_samples(self, numsamples: int = None, numgroups: int = None,) -> f3dasm.ExperimentData:
+        continuous = self.design.get_continuous_input_parameters()
+        D = len(continuous)
+        if numsamples is not None:
+            N = max(D + 2, numsamples - numsamples % (D + 2))
+        if numgroups is not None:
+            N = numgroups * (D + 2)
+        return super().get_samples(numsamples=N)
+
     def sample_continuous(self, numsamples: int, groups=False):
         r"""Function to build N * (D + 2) quantity of D-dimensional Saltelli-Sobol' 
             variance-based analysis samples given N quantity of 2 * D-dimensional 
@@ -77,10 +86,6 @@ class SaltelliSequence_torch(f3dasm.Sampler):
         continuous = self.design.get_continuous_input_parameters()
 
         D = len(continuous)
-        if numsamples % (D + 2) != 0:
-            raise Exception(
-                "No. of sensitivity analysis designs must be a multiple of (<no. of continuous dimensions> + 2)"
-            )
         N = max(1, numsamples // (D + 2))
 
         data_parameter_domain = f3dasm.make_nd_continuous_domain(
@@ -89,7 +94,7 @@ class SaltelliSequence_torch(f3dasm.Sampler):
         )
 
         sampler = SobolSequence_torch(
-            design=data_parameter_domain, seed=self.seed
+            design=data_parameter_domain, seed=self.seed, scramble=self.scramble
         )
         base_sequence = sampler.sample_continuous(numsamples=N)
 

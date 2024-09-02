@@ -68,7 +68,7 @@ def run_optimization_with_doe(
     iterations: int,
     samples: f3dasm.design.ExperimentData,
     samples_bounds=None,
-    budget: int = None,
+    budget=None,
     jobnumber: int = 0,
 ) -> f3dasm.design.ExperimentData:
     """Run optimization on some benchmark function

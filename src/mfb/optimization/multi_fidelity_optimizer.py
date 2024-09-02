@@ -61,7 +61,7 @@ class MFBayesianOptimizationTorch_Parameters(
     hyperparameter_selection: str = "fixed"
     bma: bool = False
     save_progress: bool = True
-    save_r2: bool = False
+    save_r2: bool = True
     gp_initialization: bool = False
     input_distance_threshold_lf: float = 'no_threshold'
     input_distance_threshold_end_lf: float = 'fixed_threshold'

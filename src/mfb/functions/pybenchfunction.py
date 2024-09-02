@@ -131,44 +131,6 @@ class Exponential(PyBenchFunction):
         return res
 
 
-class Schwefel2_22(PyBenchFunction):
-    name = "Schwefel 2.22"
-    continuous = True
-    convex = True
-    separable = True
-    differentiable = False
-    multimodal = False
-    randomized_term = False
-    parametric = False
-
-    @classmethod
-    def is_dim_compatible(cls, d):
-        assert (d is None) or (
-            isinstance(d, int) and (not d < 0)
-        ), "The dimension d must be None or a positive integer"
-        return (d is None) or (d > 0)
-
-    def _set_parameters(
-        self,
-    ):
-        d = self.dimensionality
-        self.input_domain = np.array([[-100, 100] for _ in range(d)])
-
-    def get_param(self):
-        return {}
-
-    def get_global_minimum(self, d):
-        X = np.array([0 for _ in range(d)])
-        return (
-            self._retrieve_original_input(X),
-            self(self._retrieve_original_input(X))
-        )
-
-    def evaluate(self, X):
-        res = np.sum(np.abs(X)) + np.prod(np.abs(X))
-        return res
-
-
 class PermZeroDBeta(PyBenchFunction):
     name = "Perm 0, d, beta"
     continuous = True
@@ -251,6 +213,44 @@ class PermDBeta(PyBenchFunction):
         return res
 
 
+class Schwefel2_22(PyBenchFunction):
+    name = "Schwefel 2.22"
+    continuous = True
+    convex = True
+    separable = True
+    differentiable = False
+    multimodal = False
+    randomized_term = False
+    parametric = False
+
+    @classmethod
+    def is_dim_compatible(cls, d):
+        assert (d is None) or (
+            isinstance(d, int) and (not d < 0)
+        ), "The dimension d must be None or a positive integer"
+        return (d is None) or (d > 0)
+
+    def _set_parameters(
+        self,
+    ):
+        d = self.dimensionality
+        self.input_domain = np.array([[-100, 100] for _ in range(d)])
+
+    def get_param(self):
+        return {}
+
+    def get_global_minimum(self, d):
+        X = np.array([0 for _ in range(d)])
+        return (
+            self._retrieve_original_input(X),
+            self(self._retrieve_original_input(X))
+        )
+
+    def evaluate(self, X):
+        res = np.sum(np.abs(X)) + np.prod(np.abs(X))
+        return res
+
+
 class SobolGstar(PyBenchFunction):
     name = "Sobol G star"
     continuous = True
@@ -273,26 +273,44 @@ class SobolGstar(PyBenchFunction):
         self.input_domain = np.array([[0, 1] for _ in range(d)])
 
         np.random.seed(self.seed)
-        self.a = np.random.gamma(shape=2, scale=2, size=self.dimensionality)
         self.alpha = np.random.gamma(
-            shape=2, scale=2, size=self.dimensionality)
+            shape=3/2, scale=2/3, size=self.dimensionality)
         self.delta = np.random.rand(self.dimensionality)
+
+        self.a = np.random.gamma(shape=2, scale=2, size=self.dimensionality)
+        # self.a = self.alpha / np.sqrt(Si_target * (1 + 2 * self.alpha)) - 1
+
+        Vi = self.alpha ** 2 / ((1 + 2 * self.alpha) * (1 + self.a) ** 2)
+        V = np.prod(1 + Vi) - 1
+
+        self.S1 = Vi / V
+        self.ST = Vi / V * np.prod(1 + Vi) / (1 + Vi)
+
+    def set_Vi_target(self, Vi_target):
+        self.a = self.alpha / np.sqrt(Vi_target * (1 + 2 * self.alpha)) - 1
+
+        Vi = self.alpha ** 2 / ((1 + 2 * self.alpha) * (1 + self.a) ** 2)
+        V = np.prod(1 + Vi) - 1
+
+        self.S1 = Vi / V
+        self.ST = Vi / V * np.prod(1 + Vi) / (1 + Vi)
 
     def get_param(self):
         return {"a": self.a, "alpha": self.alpha, "delta": self.delta}
 
-    def get_global_minimum(self, d):
-        X = .5 - self.delta + (.5 - self.delta < 0)
+    def get_global_minimum(self):
+        X = .5 - self.delta + (.5 - self.delta < 0)  # min. of the original
+        # X = 1 - self.delta  # max. of the original
         return (self._retrieve_original_input(X), self(
             self._retrieve_original_input(X)
         ))
 
     def evaluate(self, X):
         res = np.prod(
-            ((1 + self.alpha) * np.abs(2 * (X + self.delta -
-                                            np.floor(X + self.delta)) - 1) ** self.alpha + self.a) / (1 + self.a)
+            ((1 + self.alpha) * np.abs(2 * ((X + self.delta) % 1) - 1)
+             ** self.alpha + self.a) / (1 + self.a)  # + (((X + self.delta) % 1) - .5)
         )
-        return res
+        return res  # remove minus sign for original formulation
 
 
 # Extend f3dasm FUNCTIONS list to include function classes defined above
