@@ -149,7 +149,7 @@ class Borehole(PyBenchFunction):
 
 
 class Borehole_extended(PyBenchFunction):
-    name = "Borehole"
+    name = "Borehole_extended"
     continuous = True
     convex = False
     separable = False
