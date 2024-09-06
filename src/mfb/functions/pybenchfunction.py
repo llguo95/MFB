@@ -128,7 +128,63 @@ class Borehole(PyBenchFunction):
         return {}
 
     def get_global_minimum(self, d):
-        X = np.array([0 for _ in range(d)])
+        X_scaled = np.array([1., 0., 1., 1., 1., 0., 0., 1.])
+        X = X_scaled * \
+            (self.input_domain[:, 1] - self.input_domain[:, 0]
+             ) + self.input_domain[:, 0]
+        return (
+            self._retrieve_original_input(X),
+            self(self._retrieve_original_input(X))
+        )
+
+    def evaluate(self, X):
+        r_w, r, T_u, H_u, T_l, H_l, L, K_w = X
+        if self.fidelity == 0:
+            res = 5 * T_u * (H_u - H_l) / (np.log(r / r_w) * (
+                1.5 + 2 * L * T_u / (np.log(r / r_w) * r_w ** 2 * K_w) + T_u / T_l))
+        else:
+            res = 2 * np.pi * T_u * (H_u - H_l) / (np.log(r / r_w) * (
+                1 + 2 * L * T_u / (np.log(r / r_w) * r_w ** 2 * K_w) + T_u / T_l))
+        return res
+
+
+class Borehole_extended(PyBenchFunction):
+    name = "Borehole"
+    continuous = True
+    convex = False
+    separable = False
+    differentiable = True
+    multimodal = True
+    randomized_term = False
+    parametric = False
+
+    @classmethod
+    def is_dim_compatible(cls, d):
+        assert (d == 8), "The dimension d must be 8"
+        return (d == 8)
+
+    def _set_parameters(self, fidelity=1):
+        self.input_domain = np.array([
+            [.05, .15],  # r_w
+            [100., 50000.],  # r
+            [63070, 115600.],  # T_u
+            [990., 1110.],  # H_u
+            [63.1, 116.],  # T_l
+            [700., 820.],  # H_l
+            [1120., 1680.],  # L
+            # [9855., 12045.],  # K_w, also [1500., 15000.] is used
+            [1500., 15000.],  # K_w, also [9855., 12045.] is used
+        ])
+        self.fidelity = fidelity
+
+    def get_param(self):
+        return {}
+
+    def get_global_minimum(self, d):
+        X_scaled = np.array([1., 0., 1., 1., 1., 0., 0., 1.])
+        X = X_scaled * \
+            (self.input_domain[:, 1] - self.input_domain[:, 0]
+             ) + self.input_domain[:, 0]
         return (
             self._retrieve_original_input(X),
             self(self._retrieve_original_input(X))
