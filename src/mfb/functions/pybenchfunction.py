@@ -425,6 +425,7 @@ FUNCTIONS.extend(
         AlpineN1,
         AlpineN2,
         Borehole,
+        Borehole_extended,
         Exponential,
         PermZeroDBeta,
         PermDBeta,
