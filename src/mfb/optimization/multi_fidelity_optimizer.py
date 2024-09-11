@@ -647,6 +647,10 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         if self.parameter.save_r2:
             test_x = torch.tensor(self.test_data[1].get_input_data().values)
+
+            test_x = (test_x - samples_bounds[:, 0]) / \
+                (samples_bounds[:, 1] - samples_bounds[:, 0])
+
             test_x = [torch.empty(0, self.dimensionality), test_x]
             observed_pred_hf = surrogate.predict(test_x=test_x)
 
@@ -669,6 +673,9 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         test_x = torch.tensor(sampler.get_samples(
             numsamples=500).get_input_data().values)
+
+        test_x = (test_x - samples_bounds[:, 0]) / \
+            (samples_bounds[:, 1] - samples_bounds[:, 0])
 
         # Evaluate predictive means and return appropriate low-fidelity model
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
