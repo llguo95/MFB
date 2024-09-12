@@ -65,6 +65,8 @@ class SaltelliSequence_torch(f3dasm.Sampler):
             N = max(D + 2, numsamples - numsamples % (D + 2))
         if numgroups is not None:
             N = numgroups * (D + 2)
+        if numsamples is None and numgroups is None:
+            N = self.number_of_samples
         return super().get_samples(numsamples=N)
 
     def sample_continuous(self, numsamples: int, groups=False):
