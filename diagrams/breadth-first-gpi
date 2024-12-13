@@ -4,6 +4,12 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
+        <mxCell id="uMIWY3R1W31wZZkda_1Y-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="uMIWY3R1W31wZZkda_1Y-16" target="uMIWY3R1W31wZZkda_1Y-17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uMIWY3R1W31wZZkda_1Y-16" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="410" y="410" width="370" height="90" as="geometry" />
+        </mxCell>
         <mxCell id="uMIWY3R1W31wZZkda_1Y-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="uMIWY3R1W31wZZkda_1Y-1" target="uMIWY3R1W31wZZkda_1Y-5">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -39,6 +45,9 @@
         </mxCell>
         <mxCell id="uMIWY3R1W31wZZkda_1Y-14" value="Noise" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="420" y="440" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="uMIWY3R1W31wZZkda_1Y-17" value="Fix two parameters" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="410" y="520" width="370" height="20" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
