@@ -25,8 +25,16 @@ def main(config):
         if filter:
             design = f3dasm.Domain.from_yaml(yaml=config.design)
             data = f3dasm.ExperimentData(design=design)
-            data.add_numpy_arrays(data_gen.data.data.iloc[:1].input)
+            # data.add_numpy_arrays(
+            #     data_gen.data.data.iloc[96:].input.reset_index(drop=True))
 
+            df = pd.read_csv(
+                'custom_doe_opt_eval.csv', header=[0, 1], index_col=0
+            )
+            data.add_numpy_arrays(
+                # df[df.output.EA == 'ERROR'].input.reset_index(drop=True)
+                df.input.reset_index(drop=True)
+            )
         else:
             data = data_gen
 

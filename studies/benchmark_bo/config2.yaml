@@ -5,6 +5,8 @@ data_function_name_categories: [
   # "Ackley",
   # "AlpineN1",
   # "AlpineN2",
+  # "Borehole",
+  # "Borehole_extended",
   # "Brown", # Convex
   # "DixonPrice", # Convex
   # "Exponential", # Convex
@@ -17,6 +19,7 @@ data_function_name_categories: [
   # "Qing",
   # "Rastrigin",
   # "Ridge",
+  # "RosenBrock",
   # "RotatedHyperEllipsoid", # Convex
   # "Salomon",
   # "Schwefel",
@@ -26,8 +29,8 @@ data_function_name_categories: [
   # "Shubert",
   # "ShubertN3",
   # "ShubertN4",
-  "SobolGstar",
-  # "Sphere", # Convex
+  # "SobolGstar",
+  "Sphere", # Convex
   # "StyblinskiTang",
   # "Thevenot",
   # "XinSheYangN2",
@@ -39,9 +42,12 @@ data_dimensionality_categories: [
   # "1",
   # "2",
   # "3",
-  "4",
+  # "4",
   # "5",
-  # "6",
+  "6",
+  # "7",
+  # "8",
+  # "11",
 ]
 
 data_seed_categories: [
@@ -58,11 +64,12 @@ data_seed_categories: [
 ]
 
 data_fun_seed_categories: [
-  "0", 
-  "1", 
-  "2", 
-  "3", 
-  "4",
+  None,
+  # "0", 
+  # "1", 
+  # "2", 
+  # "3", 
+  # "4",
   # "5",
   # "6",
   # "7",
@@ -88,23 +95,26 @@ data_fun_seed_categories: [
 # ]
 
 data_lf_cost_categories: [
+  None,
   # "0.125",
   # "0.25",
+  "0.33",
   # "0.5",
   # "0.7",
-  "1.0"
+  # "1.0"
 ]
 
 data_initial_doe_size_hf_categories: [
   # "8",
   # "16",
-  "32",
+  # "32",
   "64",
   # "128",
   # "256",
 ]
 
 data_initial_doe_size_lf_categories: [
+  None,
   # "1",
   "64",
   # "128",
@@ -112,8 +122,9 @@ data_initial_doe_size_lf_categories: [
 ]
 
 data_target_corr_categories: [
-  "0.6",
-  # "0.9",
+  None,
+  # "0.6",
+  "0.9",
 ]
 
 data_sampling_type_categories: [
@@ -122,17 +133,28 @@ data_sampling_type_categories: [
 ]
 
 data_dimensionality_reduced_categories: [
-  "2",
+  None,
+  # "1",
+  # "2",
+  # "3",
+  # "4",
+  # "5",
+  # "6",
+  # "7",
 ]
 
 data_prescribed_sensitivity_target_categories: [
-  "0.01",
+  None,
+  # "0.01",
+  # "0.99",
 ]
 
 data_reduction_categories: [
-  "no_reduction",
-  "S1min",
+  None,
+  # "no_reduction",
+  # "S1min",
   # "STmin",
+  # "STmax",
 ]
 
 regression_seed_categories : [
@@ -140,9 +162,9 @@ regression_seed_categories : [
 ]
 
 regression_type_categories: [
-  "Sogpr",
+  # "Sogpr",
   # "Cokgj",
-  # "MultitaskGPR",
+  "MultitaskGPR",
   # "Cokgd",
 ]
 
@@ -150,7 +172,7 @@ regression_covar_base_name_categories: [
   # "RBFKernel",
   "MaternKernel",
   # "RQKernel",
-  # "adaptive", # not part of this experiment yet
+  # "adaptive",
 ]
 
 regression_gp_initialization_categories : [
@@ -159,7 +181,8 @@ regression_gp_initialization_categories : [
 ]
 
 regression_mll_restarts_categories: [
-  "10",
+  "1",
+  # "10",
 ]
 
 optimization_acquisition_type_categories: [
@@ -168,66 +191,68 @@ optimization_acquisition_type_categories: [
   # "ExpectedImprovement",
   "LogExpectedImprovement",
   # "UpperConfidenceBound",
-  # "adaptive",
+  # "adaptive_multinomial",
 ]
 
-optimization_hyperparameter_selection_categories: [
-  "fixed",
-  # "multinomial",
-  # "random",
-  # "scheduling",
-]
+# optimization_hyperparameter_selection_categories: [
+#   "fixed",
+#   # "multinomial",
+#   # "random",
+#   # "scheduling",
+# ]
 
-optimization_regression_bma_categories: [
-  # "True",
-  "False",
-]
+# optimization_regression_bma_categories: [
+#   # "True",
+#   "False",
+# ]
 
 optimization_acquisition_beta_categories: [
-  "0.0",
+  None,
+  # "0.0",
   # "-1.0",
   # "-2.0",
-  "2.0",
+  # "2.0",
 ]
 
 optimization_iterations_categories: [
+  None,
   # "1",
-  # "10",
-  "400",
-  # "750",
+  "30",
+  # "400",
+  # "800",
   # "1000",
 ]
 
 optimization_budget_categories: [
   # "1",
-  # "10"
+  "10"
   # "150",
   # "200",
   # "350",
-  "400",
+  # "400",
 ]
 
-optimization_input_distance_threshold_categories: [
-  "no_threshold",
-  "0.25",
-]
+# optimization_input_distance_threshold_categories: [
+#   "no_threshold",
+#   "0.25",
+# ]
 
-optimization_input_distance_threshold_end_categories: [
-  # "fixed_threshold",
-  "adaptive_threshold",
-  # "1.5",
-]
+# optimization_input_distance_threshold_end_categories: [
+#   # "fixed_threshold",
+#   "adaptive_threshold",
+#   # "1.5",
+# ]
 
-optimization_input_distance_threshold_lf_categories: [
-  "no_threshold",
-  "0.15",
-]
+# optimization_input_distance_threshold_lf_categories: [
+#   "no_threshold",
+#   "0.15",
+# ]
 
-optimization_input_distance_threshold_end_lf_categories: [
-  # "fixed_threshold",
-  "adaptive_threshold",
-  # "1.5",
-]
+# optimization_input_distance_threshold_end_lf_categories: [
+#   # "fixed_threshold",
+#   "adaptive_threshold",
+#   # "1.5",
+# ]
 
 optimization_acq_optimizer_type_categories: [
   "Adam",
@@ -235,39 +260,56 @@ optimization_acq_optimizer_type_categories: [
 ]
 
 optimization_acq_restarts_categories: [
-  # "1",
-  "5",
+  "1",
+  # "5",
   # "10",
 ]
 
 optimization_acq_fidelity_terms_categories: [
-  'No_terms',
+  None,
+  # 'No_terms',
   # 'CR',
-  'CR_corr',
+  # 'CR_corr',
 ]
 
-optimization_fidelity_selection_control_categories: [
-  # 'True',
-  'False',
-]
+# optimization_fidelity_selection_control_categories: [
+#   # 'True',
+#   'False',
+# ]
 
-optimization_fidelity_selection_adaptive_categories: [
-  # 'True',
-  'False',
-]
+# optimization_fidelity_selection_adaptive_categories: [
+#   # 'True',
+#   'False',
+# ]
 
 optimization_gpi_r2_threshold_categories: [
+  None,
   # "-1e6",
   # "0.3",
-  "0.7",
+  # "0.7",
   # "1.",
 ]
 
 optimization_gpi_n_check_factor_categories: [
+  None,
   # "1.05",
   # "1.25",
-  "1.5",
+  # "1.5",
 ]
+
+optimization_input_distance_threshold_programming_categories: [
+  None,
+  # "explore_to_exploit_adaptive",
+  # "explore_to_exploit_linear",
+  # "constant",
+]
+
+optimization_fidelity_selection_control_type_categories: [
+  None,
+  # "random",
+  # "adaptive",
+]
+
 
 design:
   input_space:
@@ -347,9 +389,9 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${regression_mll_restarts_categories}
 
-    regression_gp_initialization:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${regression_gp_initialization_categories}
+    # regression_gp_initialization:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${regression_gp_initialization_categories}
 
     # optimization_lf_cost:
     #   _target_: f3dasm.CategoricalParameter
@@ -367,9 +409,9 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_acquisition_beta_categories}
 
-    optimization_hyperparameter_selection:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_hyperparameter_selection_categories}
+    # optimization_hyperparameter_selection:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_hyperparameter_selection_categories}
 
     optimization_iterations:
       _target_: f3dasm.CategoricalParameter
@@ -379,21 +421,21 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_budget_categories}
     
-    optimization_input_distance_threshold:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_input_distance_threshold_categories}
+    # optimization_input_distance_threshold:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_input_distance_threshold_categories}
 
-    optimization_input_distance_threshold_end:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_input_distance_threshold_end_categories}
+    # optimization_input_distance_threshold_end:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_input_distance_threshold_end_categories}
 
-    optimization_input_distance_threshold_lf:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_input_distance_threshold_lf_categories}
+    # optimization_input_distance_threshold_lf:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_input_distance_threshold_lf_categories}
 
-    optimization_input_distance_threshold_end_lf:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_input_distance_threshold_end_lf_categories}
+    # optimization_input_distance_threshold_end_lf:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_input_distance_threshold_end_lf_categories}
 
     optimization_acq_optimizer_type:
       _target_: f3dasm.CategoricalParameter
@@ -407,13 +449,13 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_acq_fidelity_terms_categories}
 
-    optimization_fidelity_selection_control:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_fidelity_selection_control_categories}
+    # optimization_fidelity_selection_control:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_fidelity_selection_control_categories}
 
-    optimization_fidelity_selection_adaptive:
-      _target_: f3dasm.CategoricalParameter
-      categories: ${optimization_fidelity_selection_adaptive_categories}
+    # optimization_fidelity_selection_adaptive:
+    #   _target_: f3dasm.CategoricalParameter
+    #   categories: ${optimization_fidelity_selection_adaptive_categories}
 
     optimization_gpi_r2_threshold:
       _target_: f3dasm.CategoricalParameter
@@ -422,6 +464,14 @@ design:
     optimization_gpi_n_check_factor:
       _target_: f3dasm.CategoricalParameter
       categories: ${optimization_gpi_n_check_factor_categories}
+
+    optimization_input_distance_threshold_programming:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_input_distance_threshold_programming_categories}
+
+    optimization_fidelity_selection_control_type:
+      _target_: f3dasm.CategoricalParameter
+      categories: ${optimization_fidelity_selection_control_type_categories}
 
   output_space:
     y_rec:

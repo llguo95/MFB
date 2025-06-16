@@ -12,7 +12,10 @@ from typing import Any, List
 
 # Third-party
 import gpytorch
+from matplotlib import cm, colors, pyplot as plt
 from mfb.utils import rgetattr, rsetattr
+import numpy as np
+import pandas as pd
 import torch
 from f3dasm.design import ExperimentData
 
@@ -184,9 +187,9 @@ class TorchGPRegressor(Regressor):
                     if fix_name == 'lengthscale_lf':
                         fix_name = 'covar_module_list.0.base_kernel.raw_lengthscale'
                 else:
-                    if fix_name == 'outputscale_hf':
+                    if fix_name in ['outputscale_hf', 'raw_outputscale']:
                         fix_name = 'covar_module.raw_outputscale'
-                    if fix_name == 'lengthscale_hf':
+                    if fix_name in ['lengthscale_hf', 'raw_lengthscale']:
                         fix_name = 'covar_module.base_kernel.raw_lengthscale'
                     if self.__class__.__name__ == 'MultitaskGPR':
                         if fix_name == 'covar_factor':
@@ -300,6 +303,8 @@ class TorchGPRegressor(Regressor):
             mll = gpytorch.mlls.ExactMarginalLogLikelihood(
                 model.likelihood, model)
 
+            params_loss_list = []
+            raw_params_loss_list = []
             for i in range(self.parameter.training_iter):
                 # Zero gradients from previous iteration
                 optimizer.zero_grad()
@@ -336,6 +341,14 @@ class TorchGPRegressor(Regressor):
                         "job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: LL could not be calculated, likely due to covariance matrix that is not p.d. Abandoning training attempt." % (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter))
                     break
 
+                if self.parameter.verbose_training:
+                    raw_params_loss = [p.item() for (
+                        _, p, _) in model.named_parameters_and_constraints()] + [loss.item()]
+                    # params_loss = [c.transform(p).item() for (
+                    #     _, p, c) in model.named_parameters_and_constraints()] + [loss.item()]
+                    raw_params_loss_list.append(raw_params_loss)
+                    # params_loss_list.append(params_loss)
+
                 if loss < best_loss:
                     # print('Att. %d, %d / %d: %f' %
                     #       (i_restart + 1, i + 1, self.parameter.training_iter, loss.item()))
@@ -344,6 +357,11 @@ class TorchGPRegressor(Regressor):
                     # print(new_state_dict)
 
                     if self.parameter.verbose_training:
+                        pass
+                        # params_loss = [c.transform(p).item() for (
+                        #     _, p, c) in model.named_parameters_and_constraints()] + [-loss.item()]
+                        # params_loss_list.append(params_loss)
+                        # logging.info(params_loss)
                         logging.info(
                             "job %d iteration %d / %d LL opt. attempt %d iteration %d / %d: LL = %f" %
                             (jobnumber, outer_iteration + 1, outer_iterations, i_restart + 1, i + 1, self.parameter.training_iter, -loss.item()))
@@ -378,6 +396,36 @@ class TorchGPRegressor(Regressor):
                     #                                               model.covar_module_list[k].outputscale.item()))
                     # print("loss                 = %.3f" % loss.item())
                 optimizer.step()
+
+            if self.parameter.verbose_training:
+                params_history = np.array(raw_params_loss_list)[:, :-1]
+                loss_history = np.array(raw_params_loss_list)[:, -1]
+                columns = ['.'.join([s[0] for s in n.replace('raw_', '').split('.')])
+                           for (n, _) in model.named_parameters()]
+                fig, (ax_param, ax_loss) = plt.subplots(ncols=1, nrows=2)
+                im = ax_param.imshow(
+                    params_history.T,
+                    aspect='auto',
+                    cmap=cm.coolwarm,
+                    norm=colors.CenteredNorm()
+                    # aspect=self.parameter.training_iter // (
+                    #     2 * params_history.shape[1])
+                )
+                ax_param.set_yticks(range(params_history.shape[1]))
+                ax_param.set_yticklabels(columns)
+                ax_param.set_title('Iter. %d / %d att. %d' %
+                                   (outer_iteration + 1, outer_iterations, i_restart + 1))
+
+                ax_loss.plot(loss_history)
+                ax_loss.set_xlabel('training iteration')
+                ax_loss.set_ylabel('NLL')
+
+                fig.colorbar(im)
+                fig.tight_layout()
+                # columns = [n.replace('raw_', '') for (
+                #     n, _) in model.named_parameters()] + ['NLL']
+                # df = pd.DataFrame(data=data, columns=columns)
+                # logging.info(df)
 
             # Return to evaluation mode
             model.eval()

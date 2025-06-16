@@ -5,9 +5,11 @@ defaults:
 design:
   input_space:
     Ro:
-      _target_: f3dasm.ContinuousParameter
-      lower_bound: 0.3
-      upper_bound: 0.6
+      # _target_: f3dasm.ContinuousParameter
+      # lower_bound: 0.3
+      # upper_bound: 0.6
+      _target_: f3dasm.CategoricalParameter
+      categories: ["0.3"]
     Theta_1:
       _target_: f3dasm.ContinuousParameter
       lower_bound: 0.0
@@ -23,6 +25,7 @@ design:
     res:
       _target_: f3dasm.CategoricalParameter
       categories: ["30"]
+      # categories: ["20"]
     scale_factor:
       _target_: f3dasm.CategoricalParameter
       categories: ["1.0"]
@@ -46,7 +49,7 @@ design:
 sampler:
   _target_: mfb.sampling.SaltelliSequence_torch
   seed: 0
-  number_of_samples: 768 # Must be a multiple of D + 2 (= 6 currently)
+  number_of_samples: 5 # Must be a multiple of D + 2 (= 5 currently)
 
 hpc:
   jobid: 0

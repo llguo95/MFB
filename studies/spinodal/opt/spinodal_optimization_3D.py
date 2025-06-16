@@ -274,10 +274,12 @@ def spinodal_opt(
         output_arr = data_initial_doe.output[
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
         ][optimization_objective_name].values[:, None].astype(float)
+        output_arr = output_arr[:len(output_arr) // 2]
 
         input_arr = data_initial_doe.input[
             data_initial_doe.input[data_fidelity_parameter_name] == fidelity_parameter
         ].drop([data_fidelity_parameter_name, 'scale_factor', 'time_max', 'time_step'], axis=1).values
+        input_arr = input_arr[:len(input_arr) // 2]
 
         if regression_type != "Sogpr" and fidelity_parameter == data_high_fidelity_parameter:
             samples_fidelity.add_numpy_arrays(

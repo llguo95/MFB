@@ -19,6 +19,9 @@ from .acquisition_functions import (
 from .dataset_to_model import (
     dataset_to_informed_surrogate,
 )
+from .kernels import (
+    MaternKernel,
+)
 
 #                                                          Authorship & Credits
 # =============================================================================

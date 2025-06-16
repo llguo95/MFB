@@ -5,6 +5,7 @@
 # =============================================================================
 
 # Standard
+import copy
 from dataclasses import dataclass
 import os
 import time
@@ -13,6 +14,7 @@ import logging
 from f3dasm.datageneration.functions.function import Function
 import gpytorch
 
+from matplotlib import pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from scipy.spatial import distance_matrix
 
@@ -28,6 +30,7 @@ from ..machinelearning.acquisition_functions import ExpectedImprovement, MeanStd
 from ..machinelearning.dataset_to_model import dataset_to_informed_surrogate
 from ..machinelearning.gpr import Sogpr, Sogpr_Parameters
 from ..optimization.acquisition_optimizer import Acquisition_Parameters, optimize_acquisition
+from mfb import utils
 
 
 #                                                          Authorship & Credits
@@ -65,6 +68,9 @@ class BayesianOptimizationTorch_Parameters(
     iterations: int = None
     r2_threshold: float = 0.75
     n_check_factor: float = 1.5
+    plot_mll: bool = False
+    verbose_outer_loop: bool = False
+    verbose_gpi: bool = False
 
 
 @dataclass
@@ -203,7 +209,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         df.to_csv(
             'r2_histories/r2_history_%d.csv' % jobnumber)
 
-    def _select_new_candidate(self, function, surrogate, jobnumber, iteration):
+    def _select_new_candidate(self, function, surrogate, jobnumber, iteration, samples_bounds):
         if self.parameter.input_distance_threshold == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 model=surrogate.model,
@@ -218,6 +224,9 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                 optimizer_type=self.parameter.acquisition_hyperparameters.optimizer_type,
                 acq_restarts=self.parameter.acquisition_hyperparameters.acq_restarts,
                 acq_opt_iterations=self.parameter.acq_opt_iterations,
+                verbose_acquisition=self.parameter.acquisition_hyperparameters.verbose_acquisition,
+                outer_iteration=iteration,
+                outer_iterations=self.parameter.iterations,
             )
 
             if self.parameter.hyperparameter_selection != 'fixed':
@@ -262,6 +271,22 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     acq_opt_iterations=self.parameter.acq_opt_iterations,
                 )
                 new_x_candidates.append(new_x)
+
+                if self.parameter.verbose_outer_loop:
+                    utils.plot_gpr_acquisition(
+                        dimensionality=self.dimensionality,
+                        scaler=self.scaler,
+                        train_data=self.train_data,
+                        parameter=self.parameter,
+                        function=None,
+                        iteration=iteration,
+                        samples_bounds=samples_bounds,
+                        surrogate=None,
+                        new_x=new_x,
+                        new_obj=None,
+                        acquisition=acquisition,
+                        plot_outer=False,
+                    )
 
                 input_values = self.train_data.get_input_data().values
 
@@ -445,6 +470,10 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     test_input_data=self.test_data.get_input_data().values,
                     test_output_data=self.test_data.get_output_data().values,
                     r2_threshold=self.parameter.r2_threshold,
+                    optimization_verbose_outer_loop=self.parameter.verbose_outer_loop,
+                    scaler=self.scaler,
+                    optimization_parameters=self.parameter,
+                    verbose=self.parameter.verbose_gpi,
                 )
             else:
                 state_dict = torch.load(self.state_dict_path)
@@ -567,6 +596,7 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             surrogate=surrogate,
             jobnumber=jobnumber,
             iteration=iteration,
+            samples_bounds=samples_bounds,
         )
 
         # Undo normalization of the input training data
@@ -585,11 +615,35 @@ class BayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         new_x = new_x_scaled * (upper - lower) + lower
         new_obj = function(new_x)  # EXPENSIVE!
 
+        if self.parameter.verbose_outer_loop:
+            utils.plot_gpr_acquisition(
+                dimensionality=self.dimensionality,
+                scaler=self.scaler,
+                train_data=self.train_data,
+                parameter=self.parameter,
+                function=function,
+                iteration=iteration,
+                samples_bounds=samples_bounds,
+                surrogate=surrogate,
+                new_x=new_x,
+                new_obj=new_obj,
+                acquisition=acquisition if self.parameter.hyperparameter_selection == 'fixed' else None,
+                plot_outer=True,
+            )
+
         if self.parameter.save_progress:
             self.path = self.save_progress(
                 new_x=new_x,
                 new_obj=new_obj,
                 jobnumber=jobnumber,
+            )
+
+        if self.parameter.plot_mll:
+            utils.plot_mll(
+                copy.deepcopy(model),
+                torch.tensor(self.train_data.get_input_data().values),
+                torch.tensor(
+                    self.train_data.get_output_data().values.flatten())
             )
 
         return new_x, new_obj, surrogate, acquisition, self.scaler

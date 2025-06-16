@@ -7,7 +7,7 @@ design:
     regression_type:
       _target_: f3dasm.CategoricalParameter
       categories: [
-        "Sogpr",
+        # "Sogpr",
         "MultitaskGPR",
         ]
 
@@ -23,13 +23,13 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: [
         "True",
-        "False",
+        # "False",
       ]
 
     optimization_hyperparameter_selection:
       _target_: f3dasm.CategoricalParameter
       categories: [
-          "fixed",
+          # "fixed",
           "multinomial",
           # "random",
         ]
@@ -38,7 +38,7 @@ design:
       _target_: f3dasm.CategoricalParameter
       categories: [
         # "ProbabilityOfImprovement", # LogPI
-        "ExpectedImprovement", # LogEI
+        # "ExpectedImprovement", # LogEI
         # "UpperConfidenceBound",
         "adaptive",
         ]
@@ -46,7 +46,7 @@ design:
     optimization_input_distance_threshold: 
       _target_: f3dasm.CategoricalParameter
       categories: [
-        "no_threshold",
+        # "no_threshold",
         "0.25",
       ]
 
@@ -61,7 +61,7 @@ design:
     optimization_input_distance_threshold_lf: 
       _target_: f3dasm.CategoricalParameter
       categories: [
-          "no_threshold",
+          # "no_threshold",
           "0.15",
         ]
 
@@ -96,8 +96,8 @@ hyperparameters:
   optimization:
     objective_name: "EA"
     lf_cost: 0.16
-    iterations: 1
-    budget: 1
+    iterations: 300
+    budget: 100
     # hyperparameter_selection: "fixed"
     # hyperparameter_selection: "multinomial"
     # input_distance_threshold: "no_threshold"

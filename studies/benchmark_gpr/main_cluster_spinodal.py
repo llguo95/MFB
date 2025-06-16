@@ -1,7 +1,8 @@
 import logging
 import f3dasm
 import hydra
-from benchmark_gpr_script_spinodal import benchmark_gpr_function
+# from benchmark_gpr_script_spinodal import benchmark_gpr_function
+from benchmark_gpr_script_compas import benchmark_gpr_function
 import time
 import pandas as pd
 import itertools
@@ -43,7 +44,7 @@ def main(config):
         df_input_filter = df_input_filter[
             np.sum(
                 df_input_filter.input.values[:, -9:].astype(int), axis=1
-            ) < 4
+            ) <= 1
         ].reset_index(drop=True)
 
         data.add(data=df_input_filter)

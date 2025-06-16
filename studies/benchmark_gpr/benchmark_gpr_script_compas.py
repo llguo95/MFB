@@ -3,7 +3,7 @@ import os
 import time
 import gpytorch
 from matplotlib import pyplot as plt
-from mfb.utils import plot_mll_legacy
+# from mfb.utils import plot_mll_legacy
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 import torch
@@ -79,8 +79,9 @@ def benchmark_gpr_function(
     )
 
     fix_name_value_list = []
-    if regression_noise_fix:
-        fix_name_value_list.append(('noise', 1e-6))
+    if regression_noise_fix != 'not_fixed':
+        # fix_name_value_list.append(('noise', 1e-6))
+        fix_name_value_list.append(('noise', regression_noise_fix))
     if regression_noise_lf_fix:
         fix_name_value_list.append(('noise_lf', 1e-6))
     if regression_outputscale_lf_fix:
@@ -89,10 +90,16 @@ def benchmark_gpr_function(
         fix_name_value_list.append(('lengthscale_lf', .2))
     if regression_noise_hf_fix:
         fix_name_value_list.append(('noise_hf', 1e-6))
-    if regression_outputscale_hf_fix:
-        fix_name_value_list.append(('outputscale_hf', 1.))
-    if regression_lengthscale_hf_fix:
-        fix_name_value_list.append(('lengthscale_hf', .2))
+    if regression_outputscale_hf_fix != 'not_fixed':
+        # fix_name_value_list.append(('outputscale_hf', 1.))
+        # fix_name_value_list.append(('outputscale_hf', 0.6931471805599453))
+        fix_name_value_list.append(
+            ('outputscale_hf', regression_outputscale_hf_fix))
+    if regression_lengthscale_hf_fix != 'not_fixed':
+        # fix_name_value_list.append(('lengthscale_hf', .2))
+        # fix_name_value_list.append(('lengthscale_hf', 0.6931471805599453))
+        fix_name_value_list.append(
+            ('lengthscale_hf', regression_lengthscale_hf_fix))
     if regression_rho_fix:
         fix_name_value_list.append(('rho', 1.))
     if regression_covar_factor_fix:
@@ -244,9 +251,9 @@ def benchmark_gpr_function(
         fix_name_value_list=fix_name_value_list,
     )
 
-    if visualize_mll:
-        plot_mll_legacy(model=surrogate.model, train_x=regressor.train_x,
-                        train_y_scaled=regressor.train_y, regression_type=regression_type)
+    # if visualize_mll:
+    #     plot_mll_legacy(model=surrogate.model, train_x=regressor.train_x,
+    #                     train_y_scaled=regressor.train_y, regression_type=regression_type)
 
     if regression_type in ["Cokgj", "MultitaskGPR"]:
         test_x_scaled = [torch.empty(0, data_dimensionality), test_x_scaled]

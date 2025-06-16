@@ -28,6 +28,7 @@ from ..optimization.acquisition_optimizer import Acquisition_Parameters, optimiz
 from ..sampling.sobolsequence_torch import SobolSequence_torch
 from ..functions.function import MultiFidelityFunction
 from ..utils import gp_metrics, plot_ada_input, plot_iteration
+from mfb import utils
 
 
 #                                                          Authorship & Credits
@@ -235,7 +236,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
 
         return omega_1, omega_2
 
-    def _select_new_candidate(self, surrogate, model_lf, vf_weights, cr, jobnumber, iteration):
+    def _select_new_candidate(self, surrogate, model_lf, vf_weights, cr, jobnumber, iteration, samples_bounds):
         if self.parameter.input_distance_threshold == 'no_threshold' and self.parameter.input_distance_threshold_lf == 'no_threshold' or self.parameter.hyperparameter_selection == 'fixed':
             acquisition = self.parameter.acquisition(
                 model=surrogate.model,
@@ -329,6 +330,22 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
                     fidelity_selection_p=self.parameter.fidelity_selection_p,
                 )
                 new_x_candidates.append(new_x)
+
+                if self.parameter.verbose_outer_loop:
+                    utils.plot_gpr_acquisition(
+                        dimensionality=self.dimensionality,
+                        scaler=self.scaler,
+                        train_data=self.train_data,
+                        parameter=self.parameter,
+                        function=None,
+                        iteration=iteration,
+                        samples_bounds=samples_bounds,
+                        surrogate=None,
+                        new_x=new_x,
+                        new_obj=None,
+                        acquisition=acquisition,
+                        plot_outer=False,
+                    )
 
                 if fid == 0:
                     input_values = self.train_data[0].get_input_data().values
@@ -454,7 +471,7 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
             if self.parameter.input_distance_threshold_end_lf in ['fixed_threshold', 'adaptive_threshold']:
                 self.parameter.input_distance_threshold_lf = threshold_lf
 
-        return new_x, fid
+        return new_x, fid, acquisition
 
     def _test_train_split(self, n_splits=[5, 5]):
         self.train_data = []
@@ -703,13 +720,14 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         )
 
         # Select new design parameter candidate
-        new_x_scaled, fid = self._select_new_candidate(
+        new_x_scaled, fid, acquisition = self._select_new_candidate(
             surrogate=surrogate,
             model_lf=model_lf,
             vf_weights=vf_weights,
             cr=cr,
             jobnumber=jobnumber,
             iteration=iteration,
+            samples_bounds=samples_bounds,
         )
 
         # Undo normalization of the input training data
@@ -734,6 +752,22 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         lower, upper = fun_eval.scale_bounds.T
         new_x = new_x_scaled * (upper - lower) + lower
         new_obj = fun_eval(new_x)   # (potentially) EXPENSIVE!
+
+        if self.parameter.verbose_outer_loop:
+            utils.plot_mf_gpr_acquisition(
+                dimensionality=self.dimensionality,
+                scaler=self.scalers,
+                train_data=self.train_data,
+                parameter=self.parameter,
+                function=multifidelity_function,
+                iteration=iteration,
+                samples_bounds=samples_bounds,
+                surrogate=surrogate,
+                new_x=new_x,
+                new_obj=new_obj,
+                # acquisition=acquisition if self.parameter.hyperparameter_selection == 'fixed' else None,
+                plot_outer=True,
+            )
 
         if self.parameter.save_progress:
             self.path = self.save_progress(
@@ -860,11 +894,11 @@ class MFBayesianOptimizationTorch(f3dasm.optimization.Optimizer):
         start = time.time()
         for i in range(iterations):
 
-            if self.parameter.verbose_outer_loop:
-                print()
-                logging.info("job %d iteration %d / %d" %
-                             (jobnumber, i + 1, iterations))
-            if i == 0 and not self.parameter.verbose_outer_loop:
+            print()
+            logging.info("job %d iteration %d / %d" %
+                         (jobnumber, i + 1, iterations))
+
+            if i == 0:
                 logging.info("job %d initiated with %d iterations and %d budget." %
                              (jobnumber, iterations, budget))
 

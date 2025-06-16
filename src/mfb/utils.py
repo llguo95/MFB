@@ -4,8 +4,14 @@
 # =============================================================================
 
 # Third-party
+import copy
 import functools
+import SALib
+import f3dasm
 import gpytorch
+from matplotlib import colors
+from matplotlib.colors import LogNorm
+from mfb.sampling.sobolsequence_torch import SaltelliSequence_torch
 from sklearn.preprocessing import StandardScaler
 import numpy as np
 import matplotlib.pyplot as plt
@@ -105,8 +111,277 @@ def gp_metrics(exact_y, scaler=None, observed_pred=None, mean=None, test_y=None,
 # Code below is under construction #
 ####################################
 
+def plot_gpr_acquisition(
+    dimensionality,
+    scaler,
+    train_data,
+    parameter,
+    function,
+    iteration,
+    samples_bounds,
+    surrogate,
+    new_x,
+    new_obj,
+    acquisition,
+    plot_outer=False,
+):
+    acq_dict = {
+        'UpperConfidenceBound': 'UCB',
+        'ExpectedImprovement': 'LogEI',
+        'ProbabilityOfImprovement': 'LogPI',
+    }
 
-def plot_gpr(
+    if dimensionality == 1:
+        if not plt.fignum_exists(iteration + 1):
+            fig, axs = plt.subplots(
+                nrows=2, ncols=1, figsize=(5, 8), sharex=True, num=iteration + 1)
+        else:
+            fig = plt.figure(iteration + 1)
+            axs = fig.get_axes()
+        x_plot = torch.linspace(
+            samples_bounds[0, 0], samples_bounds[0, 1], 100)[:, None]
+
+        if surrogate is not None:
+            observed_pred_plot = surrogate.predict(
+                x_plot.to(torch.float32))
+            y_plot = observed_pred_plot.mean
+            low_plot, high_plot = observed_pred_plot.confidence_region()
+            y_plot, low_plot, high_plot = [scaler.inverse_transform(
+                o[:, None]).flatten() for o in [y_plot, low_plot, high_plot]]
+
+        ax = axs[0]
+
+        if function is not None:
+            if hasattr(function, 'fidelity_functions'):
+                function = function.fidelity_functions[1]
+
+            if hasattr(function, 'noise_augmentor'):
+                y_plot_exact = function.base_fun(x_plot)
+                ax.plot(x_plot, y_plot_exact, 'k--', label='Ground truth')
+                window = (y_plot_exact.max() - y_plot_exact.min()) / 10
+                ax.set_ylim(
+                    [y_plot_exact.min() - window, y_plot_exact.max() + 2 * window])
+
+        if np.allclose(train_data.get_output_data().mean(), 0.):
+            train_out = scaler.inverse_transform(train_data.get_output_data())
+        else:
+            train_out = train_data.get_output_data()
+
+        if plot_outer:
+            label_t = 'Training data'
+            label_p = 'Pred. mean'
+            label_p_ci = 'Pred. CI'
+            label_A = 'Acquisition' if acquisition is None else acq_dict[
+                acquisition.__class__.__name__]
+            label_i = 'New input'
+            alpha = 1.
+            color = 'red'
+        else:
+            label_t = ''
+            label_p = ''
+            label_p_ci = ''
+            label_A = 'Acquisition' if acquisition is None else acq_dict[
+                acquisition.__class__.__name__]
+            label_i = ''
+            alpha = .25
+            color = 'orange'
+
+        ax.plot(train_data.get_input_data(),
+                train_out, 'k.', label=label_t)
+
+        if surrogate is not None:
+            p = ax.plot(x_plot, y_plot, label=label_p,
+                        alpha=alpha, color=color)
+
+            color = p[0].get_color()
+            ax.fill_between(x_plot.flatten(), low_plot,
+                            high_plot, alpha=.25 * alpha, color=color, label=label_p_ci)
+
+        # ax.plot(self.test_data.get_input_data(),
+        #         self.test_data.get_output_data(), 'kx', alpha=.5, label='Test data')
+        # ax.scatter(new_x, new_obj, c='r', label='New data')
+
+        if new_x is not None and new_obj is not None:
+            ax.plot(new_x, new_obj, 'ro', label='New data')
+
+        ax.set_title('Iter. %d/%d' %
+                     (iteration + 1, parameter.iterations))
+        ax.set_box_aspect(1)
+        ax.get_xaxis().set_visible(False)
+        ax.get_yaxis().set_visible(False)
+
+        if function is not None:
+            ax.legend(loc='upper left')
+
+        ax = axs[1]
+
+        color = None
+
+        if acquisition is not None:
+            acq_plot = acquisition(X=x_plot).detach().numpy()
+            acq_plot_norm = (acq_plot - acq_plot.mean()) / acq_plot.std()
+            acq_window = (acq_plot_norm.max() - acq_plot_norm.min()) / 10
+
+            p = ax.plot(x_plot,
+                        acq_plot_norm.T, label=label_A)
+            color = p[0].get_color()
+
+        if new_x is not None and acquisition is not None:
+            acq_val = acquisition(torch.tensor(new_x)).detach().numpy()
+            ax.plot(new_x, (acq_val - acq_plot.mean()) / acq_plot.std(),
+                    '^', color=color, label=label_i)
+
+            # ax.set_ylim(
+            #     [acq_plot_norm.min() - acq_window, acq_plot_norm.max() + 2 * acq_window])
+            # ax.set_ylim([-5, 5])
+
+        ax.set_box_aspect(1)
+        ax.get_xaxis().set_visible(False)
+        ax.get_yaxis().set_visible(False)
+
+        if acquisition is not None:
+            ax.legend(loc='lower left')
+
+        fig.tight_layout()
+        fig.savefig('optimization_histories/%d.svg' % (iteration + 1))
+
+
+def plot_mf_gpr_acquisition(
+    dimensionality,
+    scaler,
+    train_data,
+    parameter,
+    function,
+    iteration,
+    samples_bounds,
+    surrogate=None,
+    new_x=None,
+    new_obj=None,
+    acquisition=None,
+    plot_outer=False,
+):
+    acq_dict = {
+        'UpperConfidenceBound': 'UCB',
+        'ExpectedImprovement': 'LogEI',
+        'ProbabilityOfImprovement': 'LogPI',
+    }
+
+    if dimensionality == 1:
+        if not plt.fignum_exists(iteration + 1):
+            fig, axs = plt.subplots(
+                nrows=2, ncols=1, figsize=(5, 8), sharex=True, num=iteration + 1)
+        else:
+            fig = plt.figure(iteration + 1)
+            axs = fig.get_axes()
+        x_plot = torch.linspace(
+            samples_bounds[0, 0], samples_bounds[0, 1], 100)[:, None]
+
+        if surrogate is not None:
+            y_plot = []
+            high_plot = []
+            low_plot = []
+            for m, x_plot_mf in enumerate([
+                [x_plot.clone(), torch.empty(0, 1)],
+                [torch.empty(0, 1), x_plot.clone()],
+            ]):
+                observed_pred_plot = surrogate.predict(x_plot_mf)
+                y_plot_m = observed_pred_plot.mean
+                low_plot_m, high_plot_m = observed_pred_plot.confidence_region()
+                y_plot_m, low_plot_m, high_plot_m = [scaler[m].inverse_transform(
+                    o[:, None]).flatten() for o in [y_plot_m, low_plot_m, high_plot_m]]
+                y_plot.append(y_plot_m)
+                high_plot.append(high_plot_m)
+                low_plot.append(low_plot_m)
+
+        ax = axs[0]
+
+        if function is not None:
+            function = function.fidelity_functions[1]
+
+            if hasattr(function, 'noise_augmentor'):
+                y_plot_exact = function.base_fun(x_plot)
+                ax.plot(x_plot, y_plot_exact, 'k--', label='Ground truth')
+                window = (y_plot_exact.max() - y_plot_exact.min()) / 10
+                ax.set_ylim(
+                    [y_plot_exact.min() - window, y_plot_exact.max() + 2 * window])
+
+        for m in range(2):
+            if np.allclose(train_data[m].get_output_data().mean(), 0.):
+                train_out = scaler.inverse_transform(
+                    train_data[m].get_output_data())
+            else:
+                train_out = train_data[m].get_output_data()
+
+            if plot_outer:
+                label_t = 'Training data'
+                label_p = 'Pred. mean'
+                label_p_ci = 'Pred. CI'
+                label_A = 'Acquisition' if acquisition is None else acq_dict[
+                    acquisition.__class__.__name__]
+                label_i = 'New input'
+                alpha = 1.
+            else:
+                label_t = ''
+                label_p = ''
+                label_p_ci = ''
+                label_A = 'Acquisition' if acquisition is None else acq_dict[
+                    acquisition.__class__.__name__]
+                label_i = ''
+                alpha = .25
+
+            p = ax.plot(train_data[m].get_input_data(),
+                        train_out, '.', label=label_t)
+            color = p[0].get_color()
+
+            if surrogate is not None:
+                ax.plot(x_plot, y_plot[m], label=label_p,
+                        alpha=alpha, color=color)
+
+                ax.fill_between(x_plot.flatten(), low_plot[m],
+                                high_plot[m], alpha=.25 * alpha, color=color, label=label_p_ci)
+
+        if new_x is not None and new_obj is not None:
+            ax.plot(new_x, new_obj, 'ro', label='New data')
+
+        ax.set_title('Iter. %d/%d' %
+                     (iteration + 1, parameter.iterations))
+        ax.set_box_aspect(1)
+        ax.get_xaxis().set_visible(False)
+        ax.get_yaxis().set_visible(False)
+
+        if function is not None:
+            ax.legend(loc='upper left')
+
+        ax = axs[1]
+
+        color = None
+
+        if acquisition is not None:
+            acq_plot = acquisition(X=x_plot).detach().numpy()
+            acq_plot_norm = (acq_plot - acq_plot.mean()) / acq_plot.std()
+            acq_window = (acq_plot_norm.max() - acq_plot_norm.min()) / 10
+
+            p = ax.plot(x_plot,
+                        acq_plot_norm.T, label=label_A)
+            color = p[0].get_color()
+
+        if new_x is not None and acquisition is not None:
+            acq_val = acquisition(torch.tensor(new_x)).detach().numpy()
+            ax.plot(new_x, (acq_val - acq_plot.mean()) / acq_plot.std(),
+                    '^', color=color, label=label_i)
+
+        ax.set_box_aspect(1)
+        ax.get_xaxis().set_visible(False)
+        ax.get_yaxis().set_visible(False)
+
+        if acquisition is not None:
+            ax.legend(loc='lower left')
+
+        fig.tight_layout()
+        fig.savefig('optimization_histories/%d.svg' % (iteration + 1))
+
+
+def plot_gpr_legacy(
     test_x,
     observed_pred:
         gpytorch.distributions.multivariate_normal.MultivariateNormal =
@@ -226,7 +501,118 @@ def rgetattr(obj, attr, *args):
     return functools.reduce(_getattr, [obj] + attr.split('.'))
 
 
-def plot_mll(model, train_x, train_y_scaled, regression_type):
+def plot_mll(model, train_x, train_y, ssa=True,):
+
+    state_dict = model.state_dict()
+
+    data_dimensionality = len(list(model.parameters()))
+    data_bounds = np.tile([-5., 5.], (data_dimensionality, 1))
+
+    data_parameter_domain = f3dasm.make_nd_continuous_domain(
+        bounds=data_bounds,
+        dimensionality=data_dimensionality,
+    )
+
+    sampler = SaltelliSequence_torch(
+        design=data_parameter_domain, seed=0
+    )
+
+    numsamples = data_dimensionality + 2
+    while numsamples < 500:
+        numsamples *= 2
+
+    samples = sampler.get_samples(numsamples=numsamples)
+
+    sobol_input = samples.get_input_data().values
+
+    mll = gpytorch.mlls.ExactMarginalLogLikelihood(
+        model.likelihood, model)
+
+    model_parameter_names = [name for (name, _) in model.named_parameters()]
+    model_parameter_shapes = [
+        parameter.shape for parameter in model.parameters()]
+
+    sobol_output = []
+    for model_parameter_vector in sobol_input:
+        for name, value, shape in zip(model_parameter_names, model_parameter_vector, model_parameter_shapes):
+            rsetattr(
+                model, name, torch.nn.Parameter(
+                    torch.tensor(value.reshape(shape))
+                )
+            )
+        sobol_output.append(mll(model.forward(train_x), train_y))
+
+    model.load_state_dict(state_dict)
+
+    sobol_output = torch.tensor(sobol_output).numpy()
+
+    sp = SALib.ProblemSpec({
+        'names': model_parameter_names,
+        'bounds': data_bounds,
+        'outputs': ['y']
+    })
+
+    sp.set_samples(sobol_input)
+    sp.set_results(sobol_output)
+
+    sp.analyze_sobol(calc_second_order=False)
+
+    sensitive_dim = np.argsort(sp.analysis['ST'])[-1]
+    sensitive_name = model_parameter_names[sensitive_dim]
+    sensitive_shape = model_parameter_shapes[sensitive_dim]
+    sensitive_base_value = dict(model.named_parameters())[
+        sensitive_name].item()
+
+    other_dims = np.argsort(sp.analysis['ST'])[:-1]
+    other_names = [model_parameter_names[k] for k in other_dims]
+    other_shapes = [model_parameter_shapes[k] for k in other_dims]
+
+    x_plot = np.linspace(sensitive_base_value - 5,
+                         sensitive_base_value + 5, 20)
+
+    fig, axs = plt.subplots(nrows=2, ncols=1, sharex=True, figsize=(4, 6))
+
+    for i, (other_name, other_shape) in enumerate(zip(other_names, other_shapes)):
+        ax = axs[i]
+
+        other_base_value = dict(model.named_parameters())[
+            other_name].item()
+
+        y_plot = np.linspace(other_base_value - 5, other_base_value + 5, 20)
+        xy_plot = np.meshgrid(x_plot, y_plot)
+        xy_plot_list = np.vstack(xy_plot).reshape(2, -1).T
+
+        z_plot_list = []
+        for model_parameter_vector in xy_plot_list:
+            for name, shape, value in zip([sensitive_name, other_name], [sensitive_shape, other_shape], model_parameter_vector):
+                rsetattr(
+                    model, name, torch.nn.Parameter(
+                        torch.tensor(value.reshape(shape))
+                    )
+                )
+            z_plot_list.append(mll(model.forward(train_x), train_y))
+
+        mll_array = torch.tensor(z_plot_list).numpy()
+        z_plot_list = np.log(-mll_array + mll_array.max() + 1e-6)
+        z_plot = z_plot_list.reshape(xy_plot[0].shape)
+
+        c = ax.contourf(x_plot, y_plot, z_plot, levels=25,)
+        ax.contour(x_plot, y_plot, z_plot, levels=25,
+                   colors='k', linewidths=.25)
+        if i == 1:
+            ax.set_xlabel('%s (scaled)' % sensitive_name.split('_')[-1])
+        ax.set_ylabel('%s (scaled)' % other_name.split('_')[-1])
+        fig.colorbar(c, ax=ax)
+
+        model.load_state_dict(state_dict)
+
+        ax.scatter(x=sensitive_base_value, y=other_base_value,
+                   marker='*', color='red')
+
+    fig.tight_layout()
+
+
+def plot_mll_legacy(model, train_x, train_y_scaled, regression_type):
 
     # TODO: add possibility to plot other parameters together
 
@@ -234,87 +620,129 @@ def plot_mll(model, train_x, train_y_scaled, regression_type):
     mll = gpytorch.mlls.ExactMarginalLogLikelihood(
         model.likelihood, model)
 
-    opt_pars = [
-        torch.tensor(model.likelihood.noise.item()),
-        torch.tensor(model.covar_module.outputscale.item()),
-        torch.tensor(
-            model.covar_module.base_kernel.lengthscale.item())
-    ]
+    noise_name_param_list = [(name, param, constraint) for (
+        name, param, constraint) in model.named_parameters_and_constraints() if 'raw_noise' in name]
+    lengthscale_name_param_list = [(name, param, constraint) for (
+        name, param, constraint) in model.named_parameters_and_constraints() if 'raw_lengthscale' in name]
 
-    # print()
-    # for i, (name, _) in enumerate(self.model.named_parameters()):
-    #     print(name, opt_pars[i].item())
+    fig, axs = plt.subplots(
+        ncols=len(noise_name_param_list),
+        nrows=len(lengthscale_name_param_list),
+        figsize=(4.5 * len(noise_name_param_list), 4.5 *
+                 len(lengthscale_name_param_list)),
+    )
 
     model.train()
     model.likelihood.train()
+    window_noise = 50
+    window_ls = 5
 
-    # noise_level = torch.logspace(torch.log10(
-    #     opt_pars[0]) - 0.1, torch.log10(opt_pars[0]) + 0.1, steps=30)
-    amp_scale = torch.logspace(torch.log10(
-        opt_pars[1]) - 0.5, torch.log10(opt_pars[1]) + 0.5, steps=30)
-    length_scale = torch.logspace(torch.log10(
-        opt_pars[2]) - 0.5, torch.log10(opt_pars[2]) + 0.5, steps=30)
+    nmll_contourfs = []
+    for i, (noise_name, noise_value, noise_constraint) in enumerate(noise_name_param_list):
+        for j, (ls_name, ls_value, ls_constraint) in enumerate(lengthscale_name_param_list):
+            print(i, j)
+            noise_axis = torch.linspace(
+                noise_value.item() - window_noise, noise_value.item() + window_noise, 10
+            )
+            noise_axis_plot = noise_constraint.transform(noise_axis)
 
-    # length_scale_grid, noise_scale_grid =
-    # torch.meshgrid(length_scale, noise_level)
-    length_scale_grid, amp_scale_grid = torch.meshgrid(
-        length_scale, amp_scale)
+            # noise_value_plot = noise_constraint.transform(noise_value)
+            # noise_axis_plot = noise_value_plot * torch.logspace(-.01, .01, 30)
+            # noise_axis = noise_constraint.inverse_transform(noise_axis_plot)
 
-    mll_plot_list = []
-    # for scale, noise in zip(length_scale_grid.ravel(),
-    # noise_scale_grid.ravel()):
-    for scale, amp in zip(
-        length_scale_grid.ravel(), amp_scale_grid.ravel()
-    ):
-        model.covar_module.base_kernel.lengthscale = scale
-        # model.likelihood.noise = noise
-        model.covar_module.outputscale = amp
-        mll_plot_list.append(mll(model(train_x), train_y_scaled))
+            ls_axis = torch.linspace(
+                ls_value.item() - window_ls, ls_value.item() + window_ls, 10
+            )
+            ls_axis_plot = ls_constraint.transform(ls_axis)
 
-    mll_plot = torch.tensor(mll_plot_list).reshape(length_scale_grid.shape)
-    mll_plot -= max(0, np.abs(np.amax(mll_plot.numpy()))) + 1e-3
+            # ls_value_plot = ls_constraint.transform(ls_value)
+            # ls_axis_plot = ls_value_plot * torch.logspace(-1, 1, 30)
+            # ls_axis = ls_constraint.inverse_transform(ls_axis_plot)
 
-    plot_min = [z for z in zip(length_scale_grid.ravel(
-    ), amp_scale_grid.ravel())][np.argmax(mll_plot)]
+            noise_ls_grid = torch.meshgrid(noise_axis, ls_axis, indexing="ij")
+            noise_ls_grid_plot = torch.meshgrid(
+                noise_axis_plot, ls_axis_plot, indexing="ij")
+            noise_ls_list = torch.stack(noise_ls_grid).reshape(2, -1).T
 
-    from matplotlib.colors import LogNorm
-    vmin, vmax = (-mll_plot).min(), (-mll_plot).max()
-    level = np.logspace(np.log10(vmin), np.log10(vmax), num=50)
+            nmll_list = []
+            for noise_el, ls_el in noise_ls_list:
+                rsetattr(model, noise_name, torch.nn.Parameter(
+                    noise_el.reshape(noise_value.shape)))
+                rsetattr(model, ls_name, torch.nn.Parameter(
+                    ls_el.reshape(ls_value.shape)))
 
-    plt.figure()
-    plt.contourf(
-        length_scale_grid.numpy(),
-        # noise_scale_grid.numpy(),
-        amp_scale_grid.numpy(),
-        -mll_plot.numpy(),
-        # levels=250,
-        levels=level,
-        norm=LogNorm(vmin=vmin, vmax=vmax),
-    )
-    plt.colorbar()
-    # cs = plt.contour(
-    #     length_scale_grid.numpy(),
-    #     # noise_scale_grid.numpy(),
-    #     amp_scale_grid.numpy(),
-    #     -mll_plot.numpy(),
-    #     # levels=250,
-    #     levels=level,
-    #     norm=LogNorm(vmin=vmin, vmax=vmax),
-    #     colors='black',
-    #     linewidths=.3,
-    # )
-    # plt.clabel(cs, cs.levels[::5], inline=1, fontsize=10)
-    plt.plot(opt_pars[2], opt_pars[1], '.',
-             color='white', label='Located optimum')
-    plt.plot(plot_min[0], plot_min[1], 'r*', label='Optimum in range')
-    plt.xscale("log")
-    plt.yscale("log")
-    plt.xlabel("Length-scale")
-    # plt.ylabel("Noise-level")
-    plt.ylabel("Output-scale")
-    plt.title("Negative marginal log likelihood")
-    plt.legend()
-    plt.tight_layout()
+                if type(train_y_scaled) is list:
+                    train_y = torch.cat(train_y_scaled)
+                else:
+                    train_y = train_y_scaled
+
+                nmll_value = -mll(model.forward(train_x), train_y)
+                # print(noise_el.item(), ls_el.item(), mll_value.item())
+                nmll_list.append(nmll_value)
+
+            rsetattr(model, noise_name, noise_value)
+            rsetattr(model, ls_name, ls_value)
+
+            nmll_list_tensor = torch.tensor(nmll_list)
+            nmll_grid = nmll_list_tensor.reshape(
+                noise_ls_grid[0].shape)  # - nmll_list_tensor.min() + 1e-6
+            # vmin, vmax = nmll_grid.min(), nmll_grid.max()
+            # level = np.logspace(np.log10(vmin), np.log10(vmax), num=100)
+            # level_c = np.logspace(np.log10(vmin), np.log10(vmax), num=20)
+
+            if regression_type == 'Sogpr':
+                ax = axs
+                xlabel = 'noise'
+                ylabel = 'lengthscale'
+            elif regression_type == 'MultitaskGPR':
+                ax = axs[i]
+                xlabel = 'noise_%s' % ['lf', 'hf', 'total'][i]
+                ylabel = 'lengthscale_hf'
+            else:
+                ax = axs[j, i]
+                xlabel = 'noise_%s' % ['lf', 'hf', 'total'][i]
+                ylabel = 'lengthscale_%s' % ['lf', 'hf'][j]
+
+            ax.set_xlabel(xlabel)
+            ax.set_ylabel(ylabel)
+            noise_ls_contourf = ax.contourf(
+                noise_ls_grid_plot[0],
+                noise_ls_grid_plot[1],
+                nmll_grid,
+                # levels=level,
+                levels=100,
+                # norm=LogNorm(vmin=vmin, vmax=vmax),
+                cmap='RdBu_r'
+            )
+            nmll_contourfs.append(noise_ls_contourf)
+            noise_ls_contour = ax.contour(
+                noise_ls_grid_plot[0],
+                noise_ls_grid_plot[1],
+                nmll_grid,
+                levels=20,
+                # norm=LogNorm(vmin=vmin, vmax=vmax),
+                colors='k',
+                linewidths=.25,
+            )
+            ax.set_xscale('log')
+            ax.set_yscale('log')
+            ax.scatter(
+                noise_constraint.transform(noise_value).detach().numpy(),
+                ls_constraint.transform(ls_value).detach().numpy(),
+                color='red',
+                marker='*'
+            )
+            ax.clabel(noise_ls_contour, inline=True, fontsize=8)
+    vmin = min(cf.get_array().min() for cf in nmll_contourfs)
+    vmax = max(cf.get_array().max() for cf in nmll_contourfs)
+    # norm = LogNorm(vmin=vmin, vmax=vmax)
+    # norm = LogNorm(vmin=1e-3, vmax=vmax - vmin + 1e-3)
+    norm = colors.SymLogNorm(vmin=vmin, vmax=vmax,
+                             linthresh=3)
+    for cf in nmll_contourfs:
+        cf.set_norm(norm)
+    # fig.colorbar(noise_ls_contourf, ax=axs)
+    fig.tight_layout()
 
 
 def plot_sfbo_gpr(surrogate, function, data, scaler, acq=None,):
@@ -420,7 +848,7 @@ def plot_mf_acq(
                           figsize=(6, 8), sharex='all')
     # self.plot_gpr(surrogate, multifidelity_function, acq=acquisition)
 
-    plot_gpr(
+    plot_gpr_legacy(
         test_x=test_x,
         exact_y=None,
         observed_pred=observed_pred_hf,
@@ -434,7 +862,7 @@ def plot_mf_acq(
         scaler=scaler
     )
 
-    plot_gpr(
+    plot_gpr_legacy(
         test_x=test_x,
         exact_y=None,
         observed_pred=observed_pred_lf,
@@ -457,7 +885,8 @@ def plot_mf_acq(
 
 def plot_iteration(
         function=None, train_data=None, surrogate=None, surrogate_lf=None,
-        acquisition=None, scaler=None, iteration=0, scale_training_data=False, regression_type='Sogpr',):
+        acquisition=None, scaler: StandardScaler = None, iteration=0, scale_training_data=False, regression_type='Sogpr',
+        data_aug_coeff=1.):
 
     if isinstance(train_data, list):
         dim = train_data[1].get_input_data().shape[-1]
@@ -471,8 +900,10 @@ def plot_iteration(
         plot_grid = torch.linspace(0, 1, 150)[:, None]
 
         if surrogate is None or acquisition is None:
+            # fig, ax = plt.subplots(
+            #     1, 1, num='Iteration %d' % (iteration + 1))
             fig, ax = plt.subplots(
-                1, 1, num='Iteration %d' % (iteration + 1))
+                1, 1)
         else:
             fig, axs = plt.subplots(
                 2, 1, num='Iteration %d' % (iteration + 1), sharex=True)
@@ -484,8 +915,15 @@ def plot_iteration(
 
         if surrogate is not None:
             with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                if isinstance(train_data, list) and regression_type == 'MultitaskGPR':
-                    observed_pred_lf = surrogate_lf.predict(plot_grid.clone())
+                if isinstance(train_data, list):
+                    if regression_type == 'MultitaskGPR':
+                        # observed_pred_lf = surrogate_lf.predict(
+                        #     plot_grid.clone())
+                        observed_pred_lf = None
+                    elif regression_type == 'Cokgj':
+                        observed_pred_lf = surrogate.predict(
+                            [plot_grid.clone(), torch.empty(0, dim)]
+                        )
                     observed_pred_hf = surrogate.predict(
                         [torch.empty(0, dim), plot_grid.clone()]
                     )
@@ -500,6 +938,8 @@ def plot_iteration(
                 alpha = [0.25, 1.]
 
                 for fid in [0, 1]:
+                    if fid == 0 and regression_type == 'MultitaskGPR':
+                        continue
                     mean = observed_pred[fid].mean
 
                     mean_unscaled = scaler[fid].inverse_transform(
@@ -515,10 +955,10 @@ def plot_iteration(
 
                     train_fid_x = train_data[fid].get_input_data().values
 
-                    if regression_type == 'MultitaskGPR':
-                        train_x = train_fid_x[:, 1:]
-                    else:
-                        train_x = train_fid_x
+                    # if regression_type == 'MultitaskGPR':
+                    #     train_x = train_fid_x[:, 1:]
+                    # else:
+                    train_x = train_fid_x
                     train_y = train_data[fid].get_output_data().values
 
                     if scale_training_data:
@@ -531,13 +971,17 @@ def plot_iteration(
                                marker='*', color=new_color[fid])
 
             else:
-                mean = observed_pred.mean
-                mean_unscaled = scaler.inverse_transform(
-                    observed_pred.mean[:, None]).flatten()
-                lcb, ucb = [scaler.inverse_transform(
-                    bound[:, None]).flatten() for bound in observed_pred.confidence_region()]
 
-                ax.plot(plot_grid, mean_unscaled)
+                if scale_training_data:
+                    mean = scaler.inverse_transform(
+                        observed_pred.mean[:, None]).flatten()
+                    lcb, ucb = [scaler.inverse_transform(
+                        bound[:, None]).flatten() for bound in observed_pred.confidence_region()]
+                else:
+                    mean = observed_pred.mean
+                    lcb, ucb = observed_pred.confidence_region()
+
+                ax.plot(plot_grid, mean)
                 ax.fill_between(plot_grid.flatten(), lcb, ucb, alpha=.5)
 
                 train_x = train_data.get_input_data().values
@@ -547,7 +991,7 @@ def plot_iteration(
                     train_y = scaler.inverse_transform(train_y.copy())
                     last_color = 'k'
                 else:
-                    last_color = 'r'
+                    last_color = 'k'
 
                 ax.scatter(train_x[:-1], train_y[:-1], marker='*', color='k')
 
@@ -558,7 +1002,23 @@ def plot_iteration(
                 #            train_data.get_output_data().iloc[-1], marker='*', color='orange')
 
             if function is not None:
+
+                exact_y = function(plot_grid)
+                exact_y_scaled = scaler.transform(exact_y.copy())
+                exact_lcb_scaled = exact_y_scaled - \
+                    2 * (1 - data_aug_coeff)
+                exact_ucb_scaled = exact_y_scaled + \
+                    2 * (1 - data_aug_coeff)
+                exact_lcb = scaler.inverse_transform(exact_lcb_scaled.copy())
+                exact_ucb = scaler.inverse_transform(exact_ucb_scaled.copy())
+
                 ax.plot(plot_grid, function(plot_grid), 'k--')
+
+                if data_aug_coeff != 1.:
+                    ax.plot(plot_grid, exact_lcb,
+                            'k', linestyle='dotted', alpha=.5)
+                    ax.plot(plot_grid, exact_ucb,
+                            'k', linestyle='dotted', alpha=.5)
 
             ax.grid()
 
@@ -779,6 +1239,8 @@ def plot_iteration(
     # plt.savefig(
     #     '/home/leoguo/ownCloud - Leo Guo@surfdrive.surf.nl/Images/bo/1D_%s_%d.svg' %
     #     (function.name, iteration))
+
+    return fig, ax
 
 
 def plot_ada_input(x, y, threshold, dist_median, new_x_candidates):

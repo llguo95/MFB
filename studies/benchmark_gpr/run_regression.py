@@ -491,7 +491,7 @@ def execute(
         plot_name = '%s_%s' % (regressor_name, function_name)
         _, axs = plt.subplots(1, 1, num=plot_name)
 
-        mfb.utils.plot_gpr(
+        mfb.utils.plot_gpr_legacy(
             test_x=test_x.clone().flatten(),
             scaler=scaler,
             exact_y=exact_y,
@@ -505,7 +505,7 @@ def execute(
         )
 
         if regressor_name in ['Cokgj', 'Cokgd']:  # , 'MultitaskGPR']:
-            mfb.utils.plot_gpr(
+            mfb.utils.plot_gpr_legacy(
                 test_x=test_x.clone().flatten(),
                 scaler=scaler,
                 exact_y=None,

@@ -3,7 +3,7 @@ import os
 import time
 import gpytorch
 from matplotlib import pyplot as plt
-from mfb.utils import plot_mll
+from mfb.utils import plot_mll_legacy
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 import torch
@@ -26,8 +26,8 @@ def benchmark_gpr_function(
     # Data-related
     # design
     data_dimensionality = design.get('data_dimensionality')
-    data_training_size_lf = design.get('data_training_size_lf')
-    data_training_size_hf = design.get('data_training_size_hf')
+    data_training_size_lf = design.get('data_training_size_lf') + 2
+    data_training_size_hf = design.get('data_training_size_hf') + 2
 
     # meta
     # Regression-related
@@ -62,7 +62,15 @@ def benchmark_gpr_function(
     data_group_size = data_dimensionality + 2
 
     # meta
-    data_bounds = np.tile([0.0, 1.0], (data_dimensionality, 1))
+    # data_bounds = np.tile([0.0, 1.0], (data_dimensionality, 1))
+    data_bounds = np.array(
+        [
+            [0.3, 0.6],
+            [0., 90.],
+            [0., 90.],
+            [0., 90.],
+        ]
+    )
 
     # Regression-related
     # derivative
@@ -173,21 +181,26 @@ def benchmark_gpr_function(
     ):
         res = 20. + 10. * fidelity
 
+        df_data_res = df_data[df_data.input.res == res]
+
         if data_dimensionality == 3:
-            input_x = ((df_data[df_data.input.res == res].input[[
-                        'Theta_1', 'Theta_2', 'Theta_3']] - np.array([0., 0., 0.])) / np.array([90., 90., 90.])).values
-        elif data_dimensionality == 4:
-            input_x = ((df_data[df_data.input.res == res].input[[
-                'Ro', 'Theta_1', 'Theta_2', 'Theta_3']] - np.array([.3, 0., 0., 0.])) / np.array([.3, 90., 90., 90.])).values
+            input_x = df_data_res.input[[
+                'Theta_1', 'Theta_2', 'Theta_3']].values
+            input_x_scaled = (
+                input_x - data_bounds[1:, 0]) / (data_bounds[1:, 1] - data_bounds[1:, 0])
+        if data_dimensionality == 4:
+            input_x = df_data_res.input[[
+                'Ro', 'Theta_1', 'Theta_2', 'Theta_3']].values
+            input_x_scaled = (
+                input_x - data_bounds[:, 0]) / (data_bounds[:, 1] - data_bounds[:, 0])
 
-        input_y = df_data[df_data.input.res ==
-                          res].output.EA.values[:, None]
+        input_y = df_data_res.output.EA.values[:, None]
 
-        train_x, test_x = input_x[:-data_group_size *
-                                  8], input_x[-data_group_size * 8:]
-        test_x = torch.tensor(test_x).to(torch.float32)
+        train_x_scaled, test_x_scaled = input_x_scaled[:-data_group_size *
+                                                       2], input_x_scaled[-data_group_size * 2:]
+        test_x_scaled = torch.tensor(test_x_scaled).to(torch.float32)
         train_y, test_y = input_y[:-data_group_size *
-                                  8], input_y[-data_group_size * 8:]
+                                  2], input_y[-data_group_size * 2:]
 
         # Scaling the output
         scaler = StandardScaler()
@@ -199,7 +212,7 @@ def benchmark_gpr_function(
         samples = f3dasm.ExperimentData(design=data_parameter_domain)
 
         samples.add_numpy_arrays(
-            input=train_x[:data_group_size * numsamples],
+            input=train_x_scaled[:data_group_size * numsamples],
             output=train_y_scaled[:data_group_size * numsamples]
         )
 
@@ -227,15 +240,15 @@ def benchmark_gpr_function(
     )
 
     if visualize_mll:
-        plot_mll(model=surrogate.model, train_x=regressor.train_x,
-                 train_y_scaled=regressor.train_y, regression_type=regression_type)
+        plot_mll_legacy(model=surrogate.model, train_x=regressor.train_x,
+                        train_y_scaled=regressor.train_y, regression_type=regression_type)
 
     if regression_type in ["Cokgj", "MultitaskGPR"]:
-        test_x = [torch.empty(0, data_dimensionality), test_x]
+        test_x_scaled = [torch.empty(0, data_dimensionality), test_x_scaled]
 
     with torch.no_grad(), gpytorch.settings.fast_pred_var():
         observed_pred = surrogate.predict(
-            test_x=test_x)
+            test_x=test_x_scaled)
     if regression_type == 'Cokgd':
         observed_pred = observed_pred[1]
 
@@ -271,21 +284,21 @@ def benchmark_gpr_function(
 if __name__ == "__main__":
 
     for regression_type in [
-        # 'Sogpr',
-        'MultitaskGPR',
+        'Sogpr',
+        # 'MultitaskGPR',
         # 'Cokgj',
     ]:
         for regression_covar_base_name in [
-            # 'RBFKernel',
+            'RBFKernel',
             'MaternKernel',
-            # 'RQKernel',
+            'RQKernel',
         ]:
 
             design = f3dasm.Design(
                 dict_input={
-                    'data_dimensionality': 3,
+                    'data_dimensionality': 4,
                     'data_training_size_lf': 64,
-                    'data_training_size_hf': 16,
+                    'data_training_size_hf': 32,
                     'regression_seed': 0,
                     'regression_type': regression_type,
                     'regression_covar_base_name': regression_covar_base_name,

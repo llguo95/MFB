@@ -3,6 +3,7 @@ import os
 import shutil
 import socket
 import time
+import SALib
 import gpytorch
 from matplotlib import pyplot as plt
 import pandas as pd
@@ -22,6 +23,7 @@ def benchmark_bo_function(
     optimization_initial_doe_prescribed=None,
     nested_data: bool = True,
     verbose_outer_loop: bool = False,
+    data_Vi_target=None,
 ):
 
     #######################
@@ -36,6 +38,8 @@ def benchmark_bo_function(
     data_dimensionality = int(design.get('data_dimensionality'))
     data_initial_doe_size_hf = design.get('data_initial_doe_size_hf')
     data_initial_doe_size_lf = design.get('data_initial_doe_size_lf')
+    data_target_corr = design.get('data_target_corr')
+    data_sampling_type = design.get('data_sampling_type')
 
     # meta
     data_analytic = True
@@ -109,7 +113,7 @@ def benchmark_bo_function(
     # Data-related
     # derivative
 
-    if data_analytic:
+    if data_analytic or optimization_initial_doe_prescribed is None:
         # design
         data_aug_type = design.get('data_aug_type')
         data_fun_name = design.get('data_fun_name')
@@ -117,6 +121,15 @@ def benchmark_bo_function(
         # meta
         data_bounds = np.tile([0.0, 1.0], (data_dimensionality, 1))
         regional_data_bounds = np.tile([0.1, 0.3], (data_dimensionality, 1))
+    else:
+        # To be implemented accordingly
+        data_dimensionality = optimization_initial_doe_prescribed[0].shape[-1] - 1
+        data_bounds = np.tile([0.0, 1.0], (data_dimensionality, 1))
+
+    if data_sampling_type == 'Sobol':
+        data_sampling_class = mfb.sampling.SobolSequence_torch
+    elif data_sampling_type == 'Saltelli':
+        data_sampling_class = mfb.sampling.SaltelliSequence_torch
 
     # Regression-related
     # derivative
@@ -130,15 +143,17 @@ def benchmark_bo_function(
 
     # Data-related
     # derivative
-    if data_analytic:
-        data_fun_class = [
-            f for f in mfb.functions.FUNCTIONS if f.__name__ == data_fun_name
-        ][0]
+    if data_analytic or optimization_initial_doe_prescribed is None:
+        data_fun_class = mfb.functions.find_function(query=data_fun_name)
         data_fun = data_fun_class(
             dimensionality=data_dimensionality,
             scale_bounds=data_bounds,
             offset=False,
         )
+
+        if data_fun_name == 'SobolGstar' and data_Vi_target is not None:
+            data_fun.set_Vi_target(data_Vi_target)
+
         data_parameter_domain = f3dasm.make_nd_continuous_domain(
             bounds=regional_data_bounds if data_initial_regional else data_bounds,
             dimensionality=data_dimensionality,
@@ -146,8 +161,8 @@ def benchmark_bo_function(
     else:
         # To be implemented accordingly
         data_parameter_domain = f3dasm.make_nd_continuous_domain(
-            bounds=...,
-            dimensionality=...,
+            bounds=data_bounds,
+            dimensionality=data_dimensionality,
         )
 
     # Regression-related
@@ -250,11 +265,12 @@ def benchmark_bo_function(
     # derivative
     fidelity_functions = []
 
-    for aug_coeff in [data_aug_coeff, data_hf_aug_coeff]:
+    for aug_coeff, target_corr in zip([data_aug_coeff, data_hf_aug_coeff], [data_target_corr, 1]):
         if data_analytic:
             if data_aug_type == 'noise':
                 noise_augmentor = mfb.functions.NoiseInterpolator(
-                    noise_var=1., aug_coeff=aug_coeff,
+                    # noise_var=1., aug_coeff=aug_coeff,
+                    noise_var=np.sqrt(1 / target_corr ** 2 - 1)
                 )
                 fidelity_function = mfb.functions.NoisyBaseFun(
                     seed=data_seed,
@@ -274,7 +290,7 @@ def benchmark_bo_function(
                 )
         else:
             # To be implemented accordingly
-            fidelity_function = ...
+            fidelity_function = None
 
         fidelity_functions.append(fidelity_function)
 
@@ -290,7 +306,7 @@ def benchmark_bo_function(
         optimization_function = multifidelity_function
 
     optimization_fidelity_initial_does = []
-    if data_analytic:
+    if data_analytic or optimization_initial_doe_prescribed is None:
         for fidelity, (fidelity_function, numsamples) in enumerate(
             zip(
                 fidelity_functions,
@@ -298,33 +314,102 @@ def benchmark_bo_function(
             )
         ):
             if fidelity == 0 and not nested_data:
-                sampler = mfb.sampling.SobolSequence_torch(
+                sampler = data_sampling_class(
                     design=data_parameter_domain, seed=data_seed + 1
                 )
             else:
-                sampler = mfb.sampling.SobolSequence_torch(
+                sampler = data_sampling_class(
                     design=data_parameter_domain, seed=data_seed
                 )
+            if data_sampling_type == 'Saltelli':
+                numsamples = max(data_dimensionality + 2, numsamples -
+                                 numsamples % (data_dimensionality + 2))
             samples = sampler.get_samples(numsamples=numsamples)
             samples_output = fidelity_function(samples.get_input_data())
             samples.add_output(output=samples_output)
+
             optimization_fidelity_initial_does.append(samples)
+
+            ########################
+            # Sensitivity analysis #
+            ########################
+
+            train_x = samples.get_input_data().values
+            train_y = samples.get_output_data().values
+
+            sp = SALib.ProblemSpec({
+                'names': ['$x_%d$' % i for i in range(data_dimensionality)],
+                'bounds': data_bounds,
+                'outputs': ['y']
+            })
+
+            sp.set_samples(train_x)
+            sp.set_results(train_y.flatten())
+
+            sp.analyze_sobol(calc_second_order=False)
+            print(sp)
+
+            if hasattr(fidelity_function.base_fun, 'S1'):
+                S1_analytical = fidelity_function.base_fun.S1
+                ST_analytical = fidelity_function.base_fun.ST
+
+                S1AE = np.mean(np.abs(S1_analytical - sp.analysis['S1']))
+                STAE = np.mean(np.abs(ST_analytical - sp.analysis['ST']))
+
+                print('S1 average error', S1AE)
+                print('ST average error', STAE)
+
+            # axes = sp.plot()
+            # plt.tight_layout()
+
+            ##########################
+            # Design space reduction #
+            ##########################
+
+            fixed_dimension = sp.analysis['S1'].argmax()
+            fixed_coordinate = train_x[np.argmin(train_y)][fixed_dimension]
+
+            bounds_reduced = data_bounds[range(
+                len(data_bounds)) != fixed_dimension]
+
+            data_parameter_domain_reduced = f3dasm.make_nd_continuous_domain(
+                bounds=bounds_reduced,
+                dimensionality=data_dimensionality - 1,
+            )
+
+            train_sampler_reduced = mfb.sampling.SaltelliSequence_torch(
+                design=data_parameter_domain_reduced,
+                seed=data_seed,
+            )
+
+            scaled_samples_reduced = train_sampler_reduced.get_samples(
+                numgroups=numsamples)
+
+            scaled_samples_reduced
+
+            # def fidelity_function_reduced(
+            #     x): return fidelity_function(np.insert(x, fixed_dimension, fixed_coordinate))
+
+            # fidelity_function_reduced
+
     else:
         # To be implemented accordingly
-        data_initial_doe_size_lf = ...
-        data_initial_doe_size_hf = ...
-        optimization_fidelity_initial_does = ...
+        optimization_fidelity_initial_does = [
+            f3dasm.ExperimentData(design=data_parameter_domain),
+            f3dasm.ExperimentData(design=data_parameter_domain),
+        ]
+
+        # if regression_type != "Sogpr":
+        #     optimization_initial_doe_prescribed[1] = optimization_initial_doe_prescribed[1][:len(
+        #         optimization_initial_doe_prescribed[1]) // 2]
+
+        for m in range(2):
+            optimization_fidelity_initial_does[m].data.data = optimization_initial_doe_prescribed[m]
 
     if regression_type == "Sogpr":
         optimization_initial_doe = optimization_fidelity_initial_does[1]
     else:
         optimization_initial_doe = optimization_fidelity_initial_does
-
-    if optimization_initial_doe_prescribed is not None:
-        for m in range(2):
-            opt_doe_data_fid = optimization_initial_doe_prescribed[optimization_initial_doe_prescribed.input.fidelity == m].drop([
-                ('input', 'fidelity')], axis=1)
-            optimization_initial_doe[m].data.data = opt_doe_data_fid
 
     #######################
     # Parameters: level 5 #
@@ -483,19 +568,21 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 5,
+            'data_dimensionality': 3,
             'data_seed': 0,
-            'data_fun_name': 'AlpineN2',
+            'data_fun_name': 'SobolGstar',
             'data_aug_type': 'noise',
             'data_aug_coeff': 0.8,
             'data_hf_aug_coeff': 1.,
-            'data_initial_doe_size_hf': 64,
+            'data_initial_doe_size_hf': 128,
             'data_initial_doe_size_lf': 128,
+            'data_target_corr': 1.,
+            'data_sampling_type': 'Saltelli',
             'regression_seed': 0,
             'regression_type': 'Sogpr',
             'regression_covar_base_name': 'MaternKernel',
             'regression_mll_restarts': 1,
-            'regression_gp_initialization': 1,
+            'regression_gp_initialization': 0,
             'optimization_lf_cost': 0.25,
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
@@ -513,8 +600,8 @@ if __name__ == "__main__":
             # 'optimization_hyperparameter_selection': 'random',
             'optimization_hyperparameter_selection': 'fixed',
             'optimization_regression_bma': False,
-            'optimization_iterations': 20,
-            'optimization_budget': 50,
+            'optimization_iterations': 1,
+            'optimization_budget': 1,
             'optimization_input_distance_threshold_lf': 'no_threshold',
             # 'optimization_input_distance_threshold_lf': .15,
             'optimization_input_distance_threshold_end_lf': 'adaptive_threshold',
@@ -534,8 +621,37 @@ if __name__ == "__main__":
         jobnumber=0
     )
 
-    optimization_initial_doe_prescribed = pd.read_csv(
-        '/home/leoguo/GitHub/MFB/studies/benchmark_bo/optimization_history_2.csv', header=[0, 1], index_col=0)
+    optimization_initial_doe_prescribed_path_lf = '/home/leoguo/GitHub/MFB/studies/_datasets/3D/SobolGstar_seed0_1.0corr_N640.csv'
+    optimization_initial_doe_prescribed_path_hf = '/home/leoguo/GitHub/MFB/studies/_datasets/3D/SobolGstar_seed0_1.0corr_N640.csv'
+    optimization_initial_doe_prescribed = [
+        pd.read_csv(optimization_initial_doe_prescribed_path_lf,
+                    header=[0, 1], index_col=0),
+        pd.read_csv(optimization_initial_doe_prescribed_path_hf,
+                    header=[0, 1], index_col=0),
+    ]
+
+    data_S1_target = .6
+    data_S2_target = .3
+
+    data_V_target = .1
+
+    data_dimensionality = 3
+
+    # data_Si_target_list = [
+    #     (2 / (1 + data_S1_target)
+    #      ) ** (1 / (data_dimensionality - 1)) - 1
+    # ] * (data_dimensionality - 1)
+
+    data_Vi_target_list = [
+        ((1 + data_V_target) / ((1 + data_V_target * data_S1_target) * (1 + data_V_target * data_S2_target))
+         ) ** (1 / (data_dimensionality - 2)) - 1
+    ] * (data_dimensionality - 2)
+
+    data_Vi_target = np.array(
+        [data_V_target * data_S1_target] +
+        [data_V_target * data_S2_target] + data_Vi_target_list
+        # [data_S1_target] + data_Si_target_list
+    )
 
     design = benchmark_bo_function(
         design,
@@ -546,6 +662,7 @@ if __name__ == "__main__":
         # optimization_initial_doe_prescribed=optimization_initial_doe_prescribed,
         # nested_data=False,
         verbose_outer_loop=True,
+        data_Vi_target=data_Vi_target,
     )
     # logging.info(design.output_data)
 

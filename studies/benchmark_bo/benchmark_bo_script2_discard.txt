@@ -1,0 +1,47 @@
+
+    if regression_initial_visualization:
+
+        import seaborn as sns
+
+        # data_initial_doe_unscaled = data_initial_doe.copy()
+        domain = data_initial_doe.design
+
+        lower, upper = data_bounds.T
+        data_initial_doe.data.data['input'] = (
+            data_initial_doe.get_input_data() - lower) / (upper - lower)
+
+        scaler = StandardScaler()
+        data_initial_doe.data.data['output'] = scaler.fit_transform(
+            data_initial_doe.data.data['output'].values)
+
+        regressor = regression_class(
+            train_data=data_initial_doe,
+            design=domain,
+        )
+
+        surrogate = regressor.train(
+            jobnumber=0,
+            outer_iteration=0,
+            outer_iterations=1,
+        )
+
+        test_sampler = data_sampling_class(
+            design=domain, seed=12345)
+
+        scaled_test_samples = test_sampler.get_samples(numsamples=128)
+
+        scaled_test_samples_input = torch.tensor(
+            scaled_test_samples.get_input_data().values).to(torch.float32)
+        observed_pred = surrogate.predict(scaled_test_samples_input)
+        scaled_prediction_samples_output = observed_pred.mean
+        prediction_samples_output = scaler.inverse_transform(
+            scaled_prediction_samples_output[:, None])
+
+        test_samples_input = scaled_test_samples.get_input_data(
+        ) * (data_bounds[:, 1] - data_bounds[:, 0]) + data_bounds[:, 0]
+        test_samples_output = data_function(test_samples_input)
+        # test_samples = f3dasm.ExperimentData(design=design)
+        # test_samples.add_numpy_arrays(
+        #     input=test_samples_input,
+        #     output=test_samples_output,
+        # )

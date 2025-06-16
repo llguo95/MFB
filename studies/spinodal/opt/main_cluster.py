@@ -6,8 +6,6 @@ import hydra
 import numpy as np
 from spinodal_optimization import spinodal_opt_function
 import pandas as pd
-# import itertools
-# import numpy as np
 
 
 @hydra.main(config_path=".", config_name="config")

@@ -1,3 +1,4 @@
+import math
 import logging
 import os
 import shutil
@@ -14,6 +15,7 @@ import f3dasm
 import numpy as np
 import mfb
 from mfb.functions import FixedCoordinateBaseFun
+import seaborn as sns
 
 
 def sensitivity_analysis_helper(
@@ -182,6 +184,7 @@ def sensitivity_analysis_helper(
 def analytic_data_helper(
     design: f3dasm.Design,
     data_nested: bool = True,
+    data_hf_corr: float = 1.,
 ):
 
     #######################
@@ -203,8 +206,22 @@ def analytic_data_helper(
     data_prescribed_sensitivity_target = design.get(
         'data_prescribed_sensitivity_target')
 
+    data_fun_seed = 0 if math.isnan(data_fun_seed) else data_fun_seed
+    data_initial_doe_size_lf = 32 if math.isnan(
+        data_initial_doe_size_lf) else int(data_initial_doe_size_lf)
+    data_target_corr = .9 if math.isnan(data_target_corr) else data_target_corr
+    data_lf_cost = .15 if math.isnan(data_lf_cost) else data_lf_cost
+    data_dimensionality_reduced = 1 if math.isnan(
+        data_dimensionality_reduced) else data_fun_seed
+    data_prescribed_sensitivity_target = .01 if math.isnan(
+        data_prescribed_sensitivity_target) else data_prescribed_sensitivity_target
+    data_reduction = 'no_reduction' if math.isnan(
+        data_reduction) else data_reduction
+
     # meta
     data_V_target = .05
+    if data_dimensionality == 1:
+        data_sampling_type = 'Sobol'
 
     #######################
     # Parameters: level 2 #
@@ -220,7 +237,8 @@ def analytic_data_helper(
         data_sampling_class = mfb.sampling.SaltelliSequence_torch
 
     if data_fun_name == 'SobolGstar':
-        data_V_rest_target = ((1 + data_V_target) / (np.prod(1 + data_V_target * data_prescribed_sensitivity_target))
+        # data_V_rest_target = ((1 + data_V_target) / (np.prod(1 + data_V_target * data_prescribed_sensitivity_target))
+        data_V_rest_target = ((1 + data_V_target) / ((1 + data_V_target * data_prescribed_sensitivity_target) ** data_dimensionality_reduced)
                               ) ** (1 / (data_dimensionality - data_dimensionality_reduced)) - 1
 
         data_Vi_target = np.array(
@@ -256,7 +274,7 @@ def analytic_data_helper(
     # derivative
     data_functions = []
 
-    for target_corr in [data_target_corr, 1]:
+    for target_corr in [data_target_corr, data_hf_corr]:
         noise_augmentor = mfb.functions.NoiseInterpolator(
             noise_var=np.sqrt(1 / target_corr ** 2 - 1)
         )
@@ -307,7 +325,7 @@ def regression_helper(
     regression_type = design.get('regression_type')
     regression_covar_base_name = design.get('regression_covar_base_name')
     regression_mll_restarts = design.get('regression_mll_restarts')
-    regression_gp_initialization = design.get('regression_gp_initialization')
+    # regression_gp_initialization = design.get('regression_gp_initialization')
 
     # meta
     regression_training_iter = 100
@@ -325,9 +343,12 @@ def regression_helper(
     torch.manual_seed(seed=regression_seed)
 
     # derivative
-    regression_covar_base_class = getattr(
-        gpytorch.kernels, regression_covar_base_name
-    )
+    if regression_covar_base_name == 'adaptive':
+        regression_covar_base_class = mfb.machinelearning.MaternKernel
+    else:
+        regression_covar_base_class = getattr(
+            gpytorch.kernels, regression_covar_base_name
+        )
     regression_parameters_class = getattr(
         mfb.machinelearning.gpr, regression_type + '_Parameters'
     )
@@ -373,7 +394,8 @@ def regression_helper(
         verbose_training=regression_verbose_training,
     )
 
-    return regression_type, regression_class, regression_parameters, regression_gp_initialization
+    # return regression_type, regression_class, regression_parameters, regression_gp_initialization
+    return regression_type, regression_class, regression_parameters, regression_covar_base_name == 'adaptive'
 
 
 def optimization_helper(
@@ -382,8 +404,10 @@ def optimization_helper(
     regression_class: Any,
     regression_parameters: Any,
     regression_gp_initialization: bool,
+    regression_verbose_gpi: bool = False,
     optimization_verbose_acquisition: bool = False,
     optimization_verbose_outer_loop: bool = True,
+    plot_mll: bool = False,
 ):
 
     #######################
@@ -392,43 +416,78 @@ def optimization_helper(
 
     # design
     optimization_acquisition_type = design.get('optimization_acquisition_type')
-    optimization_hyperparameter_selection = design.get(
-        'optimization_hyperparameter_selection')
+    # optimization_hyperparameter_selection = design.get(
+    #     'optimization_hyperparameter_selection')
     optimization_acquisition_beta = design.get('optimization_acquisition_beta')
     optimization_iterations = design.get('optimization_iterations')
-    optimization_budget = design.get('optimization_budget')
-    optimization_input_distance_threshold_lf = design.get(
-        'optimization_input_distance_threshold_lf')
-    optimization_input_distance_threshold = design.get(
-        'optimization_input_distance_threshold')
-    optimization_input_distance_threshold_end_lf = design.get(
-        'optimization_input_distance_threshold_end_lf')
-    optimization_input_distance_threshold_end = design.get(
-        'optimization_input_distance_threshold_end')
+    optimization_budget = int(design.get('optimization_budget'))
+    # optimization_input_distance_threshold_lf = design.get(
+    #     'optimization_input_distance_threshold_lf')
+    # optimization_input_distance_threshold = design.get(
+    #     'optimization_input_distance_threshold')
+    # optimization_input_distance_threshold_end_lf = design.get(
+    #     'optimization_input_distance_threshold_end_lf')
+    # optimization_input_distance_threshold_end = design.get(
+    #     'optimization_input_distance_threshold_end')
     optimization_acq_optimizer_type = design.get(
         'optimization_acq_optimizer_type')
     optimization_acq_restarts = design.get(
         'optimization_acq_restarts')
     optimization_acq_fidelity_terms = design.get(
         'optimization_acq_fidelity_terms')
-    optimization_fidelity_selection_control = design.get(
-        'optimization_fidelity_selection_control')
-    optimization_fidelity_selection_adaptive = design.get(
-        'optimization_fidelity_selection_adaptive')
+    # optimization_fidelity_selection_control = design.get(
+    #     'optimization_fidelity_selection_control')
+    # optimization_fidelity_selection_adaptive = design.get(
+    #     'optimization_fidelity_selection_adaptive')
     optimization_gpi_r2_threshold = design.get(
         'optimization_gpi_r2_threshold')
     optimization_gpi_n_check_factor = design.get(
         'optimization_gpi_n_check_factor')
+    optimization_input_distance_threshold_programming = design.get(
+        'optimization_input_distance_threshold_programming')
+    optimization_fidelity_selection_control_type = design.get(
+        'optimization_fidelity_selection_control_type')
+
+    optimization_acq_fidelity_terms = 'no_terms' if optimization_acq_fidelity_terms != optimization_acq_fidelity_terms else optimization_acq_fidelity_terms
+    optimization_iterations = 1 if math.isnan(optimization_iterations) else int(
+        optimization_iterations)
+    # optimization_input_distance_threshold_programming = 'explore_to_exploit_adaptive' if math.isnan(
+    #     optimization_input_distance_threshold_programming) else optimization_input_distance_threshold_programming
+    # optimization_fidelity_selection_control_type = 'standard' if math.isnan(
+    #     optimization_fidelity_selection_control_type) else optimization_fidelity_selection_control_type
+    optimization_gpi_r2_threshold = - \
+        1e6 if math.isnan(
+            optimization_gpi_r2_threshold) else optimization_gpi_r2_threshold
+    optimization_gpi_n_check_factor = 1.5 if math.isnan(
+        optimization_gpi_n_check_factor) else optimization_gpi_n_check_factor
+
+    if math.isnan(optimization_acquisition_beta):
+        if optimization_acquisition_type == 'UCB':
+            optimization_acquisition_beta = 2.
+        else:
+            optimization_acquisition_beta = 0.
 
     # meta
     optimization_acq_opt_iterations = 100
     optimization_maximize = False
+    optimization_hyperparameter_selection = 'fixed'
+    optimization_input_distance_threshold = 'no_threshold'
+    optimization_input_distance_threshold_lf = 'no_threshold'
+    optimization_input_distance_threshold_end = 'fixed_threshold'
+    optimization_input_distance_threshold_end_lf = 'fixed_threshold'
+    optimization_fidelity_selection_control = False
+    optimization_fidelity_selection_adaptive = False
 
     #######################
     # Parameters: level 2 #
     #######################
 
     # derivative
+    if 'random' in optimization_acquisition_type:
+        optimization_hyperparameter_selection = 'random'
+    elif 'multinomial' in optimization_acquisition_type:
+        optimization_hyperparameter_selection = 'multinomial'
+
     if optimization_acquisition_type == 'LogExpectedImprovement':
         acquisition_log = True
         optimization_acquisition_type = 'ExpectedImprovement'
@@ -457,7 +516,7 @@ def optimization_helper(
     if optimization_acquisition_type == 'MeanStdAcqCombination':
         optimization_acquisition_parameters.base_acq_class = mfb.machinelearning.acquisition_functions.ExpectedImprovement
 
-    if optimization_acquisition_type == 'adaptive':
+    if 'adaptive' in optimization_acquisition_type:
         optimization_acquisition_type = 'UpperConfidenceBound'  # placeholder
 
     if regression_type == "Sogpr":
@@ -477,6 +536,28 @@ def optimization_helper(
         optimization_parameters_class = mfb.optimization.MFBayesianOptimizationTorch_Parameters
         optimizer_class = mfb.optimization.MFBayesianOptimizationTorch
 
+    if optimization_input_distance_threshold_programming == optimization_input_distance_threshold_programming:
+        if 'explore_to_exploit' in optimization_input_distance_threshold_programming:
+            optimization_input_distance_threshold = 0.25
+            optimization_input_distance_threshold_lf = 0.25
+            if 'adaptive' in optimization_input_distance_threshold_programming:
+                optimization_input_distance_threshold_end = 'adaptive_threshold'
+                optimization_input_distance_threshold_end_lf = 'adaptive_threshold'
+            elif 'linear' in optimization_input_distance_threshold_programming:
+                optimization_input_distance_threshold_end = .15
+                optimization_input_distance_threshold_end_lf = .15
+        elif optimization_input_distance_threshold_programming == 'constant':
+            optimization_input_distance_threshold = 0.25
+            optimization_input_distance_threshold_lf = 0.25
+
+    if optimization_fidelity_selection_control_type == optimization_fidelity_selection_control_type:
+        if optimization_fidelity_selection_control_type == 'random':
+            optimization_fidelity_selection_control = True
+            optimization_fidelity_selection_adaptive = False
+        elif optimization_fidelity_selection_control_type == 'adaptive':
+            optimization_fidelity_selection_control = False
+            optimization_fidelity_selection_adaptive = True
+
     #######################
     # Parameters: level 3 #
     #######################
@@ -495,8 +576,10 @@ def optimization_helper(
             acq_opt_iterations=optimization_acq_opt_iterations,
             r2_threshold=optimization_gpi_r2_threshold,
             n_check_factor=optimization_gpi_n_check_factor,
+            plot_mll=plot_mll,
             # visualize_iteration=visualize_iteration,
-            # verbose_outer_loop=optimization_verbose_outer_loop,
+            verbose_outer_loop=optimization_verbose_outer_loop,
+            verbose_gpi=regression_verbose_gpi,
         )
     else:
         optimization_parameters = optimization_parameters_class(
@@ -544,11 +627,14 @@ def benchmark_bo_function(
     data_initial_visualization=False,
     data_input_pair_visualization=False,
     data_dimensionality_reduced_prescribed=None,
+    data_hf_corr=1.,
     # visualize_iteration: bool = False,
     regression_verbose_training: bool = False,
+    regression_verbose_gpi: bool = False,
     optimize: bool = True,
     optimization_verbose_acquisition: bool = False,
     optimization_verbose_outer_loop: bool = False,
+    plot_mll: bool = False,
 ):
 
     if not data_prescribed:
@@ -565,6 +651,7 @@ def benchmark_bo_function(
         ) = analytic_data_helper(
             design=design,
             data_nested=data_nested,
+            data_hf_corr=data_hf_corr,
         )
     else:
         data_dimensionality = data_dimensionality_prescribed
@@ -606,34 +693,24 @@ def benchmark_bo_function(
 
     if data_initial_visualization:
 
-        import seaborn as sns
+        xlabels = [f'$x_{d + 1}$' for d in range(data_dimensionality)]
 
         data_df = data_initial_doe.data.data
 
-        g = sns.PairGrid(
+        g = sns.pairplot(
             data_df,
-            x_vars=data_df.columns,
+            x_vars=data_df.columns[:-1],
             y_vars=data_df.columns[-1:],
         )
-        g.map_offdiag(sns.scatterplot)
-        g.map_diag(sns.histplot)
+
+        for i, (ax, lbl) in enumerate(zip(g.axes.flatten(), xlabels)):
+            if i == 0:
+                ax.set_ylabel('Objective')
+            ax.set_xlabel(f'{lbl}')
+
         g.tight_layout()
 
-        # fig, axs = plt.subplots(nrows=data_dimensionality,
-        #                         ncols=data_dimensionality)
-
-        # for i in range(data_dimensionality):
-        #     for j in range(data_dimensionality):
-        #         if i <= j:
-        #             continue
-        #         scatter_data = data_df[data_df.columns[[i, j]]].values
-        #         axs[i, j].scatter(scatter_data[:, 0], scatter_data[:, 1])
-
-        # fig.tight_layout()
-
     if data_input_pair_visualization:
-
-        import seaborn as sns
 
         data_df = data_initial_doe.data.data
 
@@ -671,8 +748,10 @@ def benchmark_bo_function(
         regression_type=regression_type,
         regression_parameters=regression_parameters,
         regression_gp_initialization=regression_gp_initialization,
+        regression_verbose_gpi=regression_verbose_gpi,
         optimization_verbose_acquisition=optimization_verbose_acquisition,
         optimization_verbose_outer_loop=optimization_verbose_outer_loop,
+        plot_mll=plot_mll,
     )
 
     if optimize:
@@ -726,53 +805,83 @@ if __name__ == "__main__":
 
     design = f3dasm.Design(
         dict_input={
-            'data_dimensionality': 4,
+            'data_dimensionality': 1,
+            'data_fun_name': 'AlpineN2',
+            'data_initial_doe_size_hf': 32,
+            'data_sampling_type': 'Sobol',
             'data_seed': 0,
-            'data_fun_seed': 0,
-            'data_fun_name': 'SobolGstar',
-            'data_initial_doe_size_hf': 64,
-            'data_initial_doe_size_lf': 64,
-            'data_target_corr': 1.,
-            'data_sampling_type': 'Saltelli',
-            'data_lf_cost': 0.25,
-            'data_dimensionality_reduced': 2,
-            'data_prescribed_sensitivity_target': .01,
-            'data_reduction': 'S1min',
+
+            'data_fun_seed': None,
+            'data_initial_doe_size_lf': None,
+            'data_target_corr': None,
+            'data_lf_cost': None,
+            'data_dimensionality_reduced': None,
+            'data_prescribed_sensitivity_target': None,
+            'data_reduction': None,
+
+            # 'data_fun_seed': 0,
+            # 'data_initial_doe_size_lf': 32,
+            # 'data_target_corr': .9,
+            # 'data_lf_cost': 0.15,
+            # 'data_dimensionality_reduced': 1,
+            # 'data_prescribed_sensitivity_target': .01,
             # 'data_reduction': 'no_reduction',
+            # 'data_reduction': 'STmin',
+
             'regression_seed': 0,
-            'regression_type': 'Sogpr',
+            'regression_type': 'MultitaskGPR',
             'regression_covar_base_name': 'MaternKernel',
             'regression_mll_restarts': 1,
-            'regression_gp_initialization': 0,
+            # 'regression_gp_initialization': 0,
+
+            'optimization_acquisition_type': 'LogExpectedImprovement',
+            'optimization_budget': 1,
+            'optimization_acq_optimizer_type': 'Adam',
+            'optimization_acq_restarts': 1,
+
+            'optimization_acquisition_beta': 0.,
+            # 'optimization_acq_fidelity_terms': None,
+            # 'optimization_iterations': 10,
+            # 'optimization_input_distance_threshold_programming': 'explore_to_exploit_adaptive',
+            # 'optimization_fidelity_selection_control_type': None,
+            # 'optimization_gpi_r2_threshold': -1e6,
+            # 'optimization_gpi_n_check_factor': 1.5,
+
+            'optimization_acquisition_beta': None,
+            'optimization_acq_fidelity_terms': None,
+            'optimization_iterations': None,
+            'optimization_input_distance_threshold_programming': None,
+            'optimization_fidelity_selection_control_type': None,
+            'optimization_gpi_r2_threshold': None,
+            'optimization_gpi_n_check_factor': None,
+
             # optimization_acquisition_type values: standard acqs, adaptive (cannot be combined with fixed hps)
             # 'optimization_acquisition_type': 'UpperConfidenceBound',
             # 'optimization_acquisition_type': 'ExpectedImprovement',
-            'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'ProbabilityOfImprovement',
+            # 'optimization_acquisition_type': 'LogExpectedImprovement',
             # 'optimization_acquisition_type': 'LogProbabilityOfImprovement',
             # 'optimization_acquisition_type': 'ThompsonSampling',
             # 'optimization_acquisition_type': 'adaptive',
-            'optimization_acquisition_beta': 0.0,
-            # 'optimization_acquisition_beta': 2.0,
-            'optimization_acq_fidelity_terms': 'No_terms',
+            # 'optimization_acquisition_type': 'adaptive_multinomial',
+            # 'optimization_acq_fidelity_terms': 'CR',
+            # 'optimization_acq_fidelity_terms': 'CR_corr',
             # optimization_hyperparameter_selection values: fixed (cannot be combined with adaptive acq), multinomial, random, scheduling
             # 'optimization_hyperparameter_selection': 'multinomial',
             # 'optimization_hyperparameter_selection': 'random',
-            'optimization_hyperparameter_selection': 'fixed',
-            'optimization_iterations': 1,
-            'optimization_budget': 1,
-            'optimization_input_distance_threshold_lf': 'no_threshold',
+            # 'optimization_hyperparameter_selection': 'fixed',
+            # 'optimization_input_distance_threshold_programming': 'constant',
+            # 'optimization_input_distance_threshold_programming': 'explore_to_exploit_linear',
+            # 'optimization_input_distance_threshold_lf': 'no_threshold',
             # 'optimization_input_distance_threshold_lf': .15,
-            'optimization_input_distance_threshold_end_lf': 'adaptive_threshold',
-            'optimization_input_distance_threshold': 'no_threshold',
+            # 'optimization_input_distance_threshold_end_lf': 'adaptive_threshold',
+            # 'optimization_input_distance_threshold': 'no_threshold',
             # 'optimization_input_distance_threshold': .25,
-            'optimization_input_distance_threshold_end': 'adaptive_threshold',
-            'optimization_fidelity_selection_control': True,
-            'optimization_fidelity_selection_adaptive': False,
-            'optimization_acq_optimizer_type': 'Adam',
-            'optimization_acq_restarts': 1,
-            'optimization_gpi_r2_threshold': -1e6,
-            'optimization_gpi_n_check_factor': 1.05,
+            # 'optimization_input_distance_threshold_end': 'adaptive_threshold',
+            # 'optimization_fidelity_selection_control_type': 'adaptive',
+            # 'optimization_fidelity_selection_control_type': 'random',
+            # 'optimization_fidelity_selection_control': False,
+            # 'optimization_fidelity_selection_adaptive': False,
         },
         dict_output={
             'y_rec': np.nan,
@@ -840,15 +949,18 @@ if __name__ == "__main__":
         data_seed_prescribed=data_seed_prescribed,
         data_sampling_class_prescribed=data_sampling_class_prescribed,
         data_reduction_prescribed=data_reduction_prescribed,
-        data_initial_visualization=True,
+        # data_initial_visualization=True,
         data_dimensionality_reduced_prescribed=data_dimensionality_reduced_prescribed,
+        data_hf_corr=1.,
         # data_input_pair_visualization=True,
         # data_initial_regional=True,
         # regression_verbose_training=True,
-        optimize=False,
+        # regression_verbose_gpi=True,
+        optimize=True,
         # optimization_verbose_acquisition=True,
         optimization_verbose_outer_loop=True,
         # visualize_iteration=True,
+        # plot_mll=True,
     )
     logging.info(design.output_data)
 

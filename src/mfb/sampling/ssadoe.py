@@ -19,7 +19,7 @@ __status__ = 'Alpha'
 # =============================================================================
 
 
-def plot_S1_convergence(dim, X, Y, sp,):
+def plot_S1_convergence(dim, X_list, Y_list, axs, axs_conv, sp, order=1, alpha=1., offsets=None, form=None, calc_second_order=False):
     r"""Function to visualize the convergence of the first order variance-based
         sensitivity index (S1) as a function of the no. of used designs.
     Args:
@@ -28,61 +28,110 @@ def plot_S1_convergence(dim, X, Y, sp,):
         sp: SALib.ProblemSpec container for index calculation
     """
 
-    plt.suptitle('Sobol\' analysis')
-    plt.tight_layout()
+    np.random.seed(seed=123)
 
-    s1_list_trials = []
-    for _ in range(10):
-        s1_list = []
-        for i in range(1, (len(X) - len(X) % (dim + 2)) // (dim + 2)):
+    if calc_second_order:
+        group_size = 2 * dim + 2
+    else:
+        group_size = dim + 2
 
-            indices = []
-            start_indices = np.random.choice(len(X) // (dim + 2), i)
-            for index in start_indices:
-                indices.append(
-                    np.arange((dim + 2) * index, (dim + 2) * (index + 1)))
+    if offsets is None:
+        ylims = [[-0.5, 1.5]] * dim
+    else:
+        ylims = [[offset - .25, offset + .25] for offset in offsets]
+
+    s_order_list_trials = []
+
+    for data_seed in range(len(X_list)):
+        X = X_list[data_seed]
+        Y = Y_list[data_seed]
+
+        s_order_list = []
+        n_range = []
+        for i in range(1, (len(X) - len(X) % group_size) // group_size):
+
+            if i % 50 != 0:
+                continue
+
+            n_range.append(i * group_size)
+
+            indices = np.arange(i * group_size)
             sp.set_samples(X[np.hstack(indices)])
             sp.set_results(Y[np.hstack(indices)])
 
-            # index = (dim + 2) * np.random.choice(len(X) // (dim + 2) - i)
-            # sp.set_samples(X[index:index + (dim + 2) * i])
-            # sp.set_results(Y[index:index + (dim + 2) * i])
+            sp.analyze_sobol(calc_second_order=calc_second_order)
+            if len(s_order_list) == 0:
+                if order == 2:
+                    new_s_order = np.array([sp.analysis['S%s' % order][i, j]
+                                            for i in range(dim) for j in range(dim) if i < j])
+                else:
+                    new_s_order = sp.analysis['S%s' % order]
+            else:
+                if order == 2:
+                    new_s_order = alpha * \
+                        np.array([sp.analysis['S%s' % order][i, j]
+                                  for i in range(dim) for j in range(dim) if i < j]) + \
+                        (1 - alpha) * s_order_list[-1]
+                else:
+                    new_s_order = alpha * \
+                        sp.analysis['S%s' % order] + \
+                        (1 - alpha) * s_order_list[-1]
 
-            sp.analyze_sobol(calc_second_order=False)
-            s1_list.append(sp.analysis['S1'])
-        s1_list_trials.append(s1_list)
+            # if order == 2:
+            #     print(new_s_order)
 
-    median = np.median(s1_list_trials, axis=0)
-    q1 = np.quantile(s1_list_trials, axis=0, q=.25)
-    q3 = np.quantile(s1_list_trials, axis=0, q=.75)
+            s_order_list.append(new_s_order)
+
+        s_order_list_trials.append(s_order_list)
+
+    print(sp)
+
+    qs = [0., .25, .5, .75, 1.]
+
+    _, q1, median, q3, _ = [np.quantile(
+        s_order_list_trials, q=q, axis=0) for q in qs]
+
     upper_whisker = q3 + 1.5 * (q3 - q1)
     lower_whisker = q1 - 1.5 * (q3 - q1)
 
-    fig, axs = plt.subplots(dim, 1, sharex=True)
+    if axs is not None:
+        for j in range(dim):
+            axs[j].plot(
+                n_range, median[:, j], color='b', label='median',
+            )
+            axs[j].fill_between(
+                n_range, q1[:, j], q3[:, j], alpha=.25, color='b', label='IQR'
+            )
+            axs[j].fill_between(
+                n_range, lower_whisker[:, j], upper_whisker[:, j], alpha=.1, color='b', label='1.5 x IQR'
+            )
+            if offsets is not None:
+                axs[j].axhline(offsets[j], color='r', linestyle='--')
+            axs[j].set_ylim(ylims[j])
+            axs[j].set_title(sp['names'][j])
+            axs[j].set_ylabel('S1')
+            axs[j].grid()
 
-    n_range = (dim + 2) * np.arange(1, (len(X) - len(X) %
-                                        (dim + 2)) // (dim + 2))
+    if axs_conv is not None:
+        absolute_errors = np.abs(s_order_list_trials - offsets)
+        q0_e, q1_e, median_e, q3_e, q4_e = [np.quantile(
+            np.sum(absolute_errors, axis=2), q=q, axis=0) for q in qs]
 
-    for j in range(dim):
-        axs[j].plot(
-            n_range, median[:, j], color='b', label='median'
+        p = axs_conv.semilogy(
+            n_range, median_e, '-o', label=form,
         )
-        axs[j].fill_between(
-            n_range, q1[:, j], q3[:, j], alpha=.25, color='b', label='IQR'
+        color = p[0].get_color()
+        axs_conv.fill_between(
+            n_range, q1_e, q3_e, color=color, alpha=.25,
         )
-        axs[j].fill_between(
-            n_range, lower_whisker[:, j], upper_whisker[:, j], alpha=.1, color='b', label='1.5 x IQR'
+        axs_conv.fill_between(
+            n_range, q0_e, q4_e, color=color, alpha=.1,
         )
-        axs[j].set_ylim([-0.5, 1.5])
-        axs[j].set_title(sp['names'][j])
-        axs[j].set_ylabel('S1')
-        axs[j].grid()
 
-    axs[-1].set_xlabel('No. of data points in Sobol\' analysis')
-    fig.tight_layout()
+    return axs, axs_conv
 
 
-def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol=False, form='wide'):
+def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol=False, form='wide', calc_second_order=False):
     r"""Function to build N * (D + 2) quantity of D-dimensional Saltelli-Sobol'
         variance-based analysis samples given N quantity of 2 * D-dimensional
         quasi-randomly distributed samples.
@@ -150,7 +199,10 @@ def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol
         G, group_names = compute_groups_matrix(groups)
         Dg = len(set(group_names))
 
-    saltelli_sequence = np.zeros([(Dg + 2) * N, D])
+    if calc_second_order:
+        saltelli_sequence = np.zeros([(2 * Dg + 2) * N, D])
+    else:
+        saltelli_sequence = np.zeros([(Dg + 2) * N, D])
 
     index = 0
 
@@ -171,6 +223,20 @@ def generate_qr_ssadoe(N: int, D: int, seed: int = 0, groups=False, return_sobol
                     saltelli_sequence[index, j] = base_sequence[i, j]
 
             index += 1
+
+        # Cross-sample elements of "A" into "B"
+        # Only needed if you're doing second-order indices
+        if calc_second_order:
+            for k in range(Dg):
+                for j in range(D):
+                    if (not groups and j == k) or (
+                        groups and group_names[k] == groups[j]
+                    ):
+                        saltelli_sequence[index, j] = base_sequence[i, j]
+                    else:
+                        saltelli_sequence[index, j] = base_sequence[i, j + D]
+
+                index += 1
 
         # Copy matrix "B"
         for j in range(D):

@@ -1,12 +1,12 @@
-import autograd.numpy as np
+import f3dasm
+import fileinput
+import logging
 import numpy as np
 import os
-import f3dasm
+from pathlib import Path
+import scipy.io as sio
 import shutil
 import socket
-import logging
-import scipy.io as sio
-import fileinput
 import time
 
 
@@ -56,8 +56,8 @@ def spinodal_objective(
         "job %d X (unscaled) at spinodal_objective %s" % (jobnumber, str(X))
     )
 
-    # Path to OptComp. Please change this locally.
-    OptComp_directory = "/home/leoguo/GitHub/CELLCOMP/OptComp"
+    # Path to OptComp (https://github.com/MCM-QMUL/CELLCOMP). Change locally if needed.
+    OptComp_directory = Path(__file__).parents[4] / 'CELLCOMP/OptComp'
 
     # Path to resources directory to be copied.
     resources_directory = OptComp_directory + "/spinodal_resources"

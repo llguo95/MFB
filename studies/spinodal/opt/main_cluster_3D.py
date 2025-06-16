@@ -1,13 +1,15 @@
-import itertools
-import logging
-import time
 import f3dasm
 import hydra
+import itertools
+import logging
 import numpy as np
-from spinodal_optimization_3D import spinodal_opt_function
 import pandas as pd
-# import itertools
-# import numpy as np
+from pathlib import Path
+from spinodal_optimization_3D import spinodal_opt_function
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).parent.parent / 'doe'))  # NOQA
 
 
 @hydra.main(config_path=".", config_name="config_3D")
@@ -24,11 +26,6 @@ def main(config):
         design = f3dasm.Domain.from_yaml(yaml=config.design)
 
         data = f3dasm.ExperimentData(design=design)
-
-        # df_input = pd.read_csv(
-        #     "/home/leoguo/GitHub/MFB/studies/spinodal/opt/custom_doe_opt.csv",
-        #     header=[0, 1], index_col=0,
-        # )
 
         df_input = pd.DataFrame(
             columns=data.data.data.columns[:-3],
@@ -69,14 +66,15 @@ def main(config):
              (df_input_filter6.input.regression_covar_base_name == "MaternKernel"))
         ].reset_index(drop=True)
 
-        df_input_filter14 = df_input_filter10.loc[
-            ((df_input_filter10.input.optimization_input_distance_threshold == "no_threshold") &
-             (df_input_filter10.input.optimization_input_distance_threshold_lf == "no_threshold")) |
-            ((df_input_filter10.input.optimization_input_distance_threshold != "no_threshold") &
-             (df_input_filter10.input.optimization_input_distance_threshold_lf != "no_threshold"))
-        ].reset_index(drop=True)
+        # df_input_filter14 = df_input_filter10.loc[
+        #     ((df_input_filter10.input.optimization_input_distance_threshold == "no_threshold") &
+        #      (df_input_filter10.input.optimization_input_distance_threshold_lf == "no_threshold")) |
+        #     ((df_input_filter10.input.optimization_input_distance_threshold != "no_threshold") &
+        #      (df_input_filter10.input.optimization_input_distance_threshold_lf != "no_threshold"))
+        # ].reset_index(drop=True)
 
-        data.add(data=df_input_filter14)
+        data.add(data=df_input_filter10.iloc[[
+                 0, 1, 7, 8, 9]].reset_index(drop=True))
 
         # Save input data
         input_data = data.get_input_data()

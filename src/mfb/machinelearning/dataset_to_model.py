@@ -8,6 +8,7 @@ from typing import OrderedDict
 import logging
 
 # Local
+from mfb import utils
 from mfb.machinelearning import gpr
 from mfb.utils import gp_metrics
 
@@ -19,6 +20,7 @@ import numpy as np
 from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 import torch
+import numpy as np
 
 #                                                          Authorship & Credits
 # =============================================================================
@@ -50,6 +52,11 @@ def dataset_to_informed_surrogate(
         fix_name_value_file_path: str = None,
         max_models=100,
         verbose_training=False,
+        optimization_verbose_outer_loop=False,
+        scaler=None,
+        optimization_parameters=None,
+        max_depth=2,
+        verbose=False,
 ):
     r"""A heuristic pipeline to build an informed surrogate Gaussian process model with given data.
     Args:
@@ -82,7 +89,7 @@ def dataset_to_informed_surrogate(
 
     # Get training data properties
     if regression_input_data is None or regression_output_data is None:
-        state_dict_path, regression_input_data, regression_output_data = path_to_train_data(
+        state_dict_path, regression_input_data, regression_output_data, scaler = path_to_train_data(
             regression_type=regression_type,
             path=path,
             data_bounds=data_bounds,
@@ -110,35 +117,37 @@ def dataset_to_informed_surrogate(
     else:
         fix_name_value_prio_lists = []
 
-    # Specify the list of all individual model parameter assumptions to be made
-    if regression_type == 'Sogpr':
-        fix_name_value_list_full = [
-            ('noise', 1e-6),
-            ('lengthscale_hf', .2),
-            ('outputscale_hf', 1.),
-        ]
-    elif regression_type == 'Cokgj':
-        fix_name_value_list_full = [
-            ('noise', 1e-6),
-            ('noise_hf', 1e-6),
-            ('noise_lf', 1e-6),
-            ('rho', 1.),
-            ('lengthscale_hf', .2),
-            ('lengthscale_lf', .2),
-            ('outputscale_hf', 1.),
-            ('outputscale_lf', 1.),
-        ]
-    elif regression_type == 'MultitaskGPR':
-        fix_name_value_list_full = [
-            ('noise', 1e-6),
-            ('noise_hf', 1e-6),
-            ('noise_lf', 1e-6),
-            ('covar_factor', 1.),
-            ('lengthscale_hf', .2),
-            ('lengthscale_lf', .2),
-            ('outputscale_hf', 1.),
-            ('outputscale_lf', 1.),
-        ]
+    # # Specify the list of all individual model parameter assumptions to be made
+    # if regression_type == 'Sogpr':
+    #     fix_name_value_list_full = [
+    #         ('noise', 1e-6),
+    #         ('lengthscale_hf', .2),
+    #         # ('lengthscale_hf', 0.6931471805599453),
+    #         ('outputscale_hf', 1.),
+    #         # ('outputscale_hf', 0.6931471805599453),
+    #     ]
+    # elif regression_type == 'Cokgj':
+    #     fix_name_value_list_full = [
+    #         ('noise', 1e-6),
+    #         ('noise_hf', 1e-6),
+    #         ('noise_lf', 1e-6),
+    #         ('rho', 1.),
+    #         ('lengthscale_hf', .2),
+    #         ('lengthscale_lf', .2),
+    #         ('outputscale_hf', 1.),
+    #         ('outputscale_lf', 1.),
+    #     ]
+    # elif regression_type == 'MultitaskGPR':
+    #     fix_name_value_list_full = [
+    #         ('noise', 1e-6),
+    #         ('noise_hf', 1e-6),
+    #         ('noise_lf', 1e-6),
+    #         ('covar_factor', 1.),
+    #         ('lengthscale_hf', .2),
+    #         ('lengthscale_lf', .2),
+    #         ('outputscale_hf', 1.),
+    #         ('outputscale_lf', 1.),
+    #     ]
 
     # Initialize best case scenarios
     r2_best_case = -np.inf
@@ -192,6 +201,9 @@ def dataset_to_informed_surrogate(
             jobnumber=jobnumber,
             outer_iteration=outer_iteration,
             outer_iterations=outer_iterations,
+            scaler=scaler,
+            optimization_verbose_outer_loop=optimization_verbose_outer_loop,
+            optimization_parameters=optimization_parameters,
         )
 
         # Calculate R^2 median statistic and make decision based on this value
@@ -220,107 +232,167 @@ def dataset_to_informed_surrogate(
                 'job %d prior surrogate model initialization is ill-informed. Proceeding with general assumptions.' % jobnumber
             )
 
-    # Loop over all possible model parameter fixture assumption combinations to obtain surrogate statistics
-    iterable = range(len(fix_name_value_list_full))
+    # # Loop over all possible model parameter fixture assumption combinations to obtain surrogate statistics
+    # iterable = range(len(fix_name_value_list_full))
 
-    fix_name_value_lists = []
-    for r in iterable:
-        if r > 2:
-            # Break off the search in case more than 2 assumptions need to be made
-            break
-        for fix_name_value_indices in itertools.combinations(iterable=iterable, r=r):
-            fix_name_value_list = [
-                fix_name_value_list_full[index] for index in fix_name_value_indices
-            ]
-            fix_name_value_lists.append(fix_name_value_list)
+    # fix_name_value_lists = []
+    # for r in iterable:
+    #     if r > 2:
+    #         # Break off the search in case more than 2 assumptions need to be made
+    #         break
+    #     for fix_name_value_indices in itertools.combinations(iterable=iterable, r=r):
+    #         fix_name_value_list = [
+    #             fix_name_value_list_full[index] for index in fix_name_value_indices
+    #         ]
+    #         fix_name_value_lists.append(fix_name_value_list)
 
-    fix_name_value_lists = fix_name_value_prio_lists + fix_name_value_lists
+    # fix_name_value_lists = fix_name_value_prio_lists + fix_name_value_lists
     regression_covar_base_name_list = [
         'MaternKernel',
         'RBFKernel',
         'RQKernel',
     ]
 
-    model_iterable = itertools.product(
-        fix_name_value_lists, regression_covar_base_name_list)
-
-    for model_trial, (fix_name_value_list, regression_covar_base_name) in enumerate(model_iterable):
-
-        if model_trial >= max_models:
-            # Break off the search in case more than 100 models have been evaluated
-            logging.info(
-                'job %d terminating GPi: max. no. of models reached (%d).' % (
-                    jobnumber, max_models)
+    regression_covar_base_name_parameter_dict = {}
+    for regression_covar_base_name in regression_covar_base_name_list:
+        regression_covar_base_class = getattr(
+            gpytorch.kernels, regression_covar_base_name)
+        regression_covar = gpytorch.kernels.ScaleKernel(
+            regression_covar_base_class(
+                ard_num_dims=1,
             )
-            break
-
-        r2_best_case, TLL_best_case, state_dict_best_case, regression_covar_base_name_best_case, fix_name_value_list_best_case, r2_list, TLL_list, state_dict_list = obtain_surrogate_statistics(
-            regression_type=regression_type,
-            data_bounds=data_bounds,
-            regression_input_data=regression_input_data,
-            regression_output_data=regression_output_data,
-            kf=kf,
-            fix_name_value_list=fix_name_value_list,
-            regression_covar_base_name=regression_covar_base_name,
-            r2_best_case=r2_best_case,
-            TLL_best_case=TLL_best_case,
-            state_dict_best_case=state_dict_best_case,
-            regression_covar_base_name_best_case=regression_covar_base_name_best_case,
-            fix_name_value_list_best_case=fix_name_value_list_best_case,
-            mll_restarts=mll_restarts,
-            test_input_data=test_input_data,
-            test_output_data=test_output_data,
-            r2_threshold=r2_threshold,
-            verbose_training=verbose_training,
-            jobnumber=jobnumber,
-            outer_iteration=outer_iteration,
-            outer_iterations=outer_iterations,
         )
+        regression_covar_parameter_name_constraint_list = [
+            (name, constraint) for name, _, constraint in regression_covar.named_parameters_and_constraints()]
+        regression_covar_base_name_parameter_dict[
+            regression_covar_base_name] = regression_covar_parameter_name_constraint_list
 
-        # Calculate R^2 median statistic
-        r2_median = np.median(r2_list)
+    model_trial = 0
+    depth = 0
+    # max_depth = max([len(a)
+    #                 for a in regression_covar_base_name_parameter_dict.values()]) - 1
 
-        # Calculate TLL median statistic
-        TLL_median = np.median(TLL_list)
+    for depth in range(max_depth + 1):
 
-        if (r2_median > r2_best_median):
-            logging.info(
-                'job %d better model found: R^2 = %f (kernel = %s, fixed parameters = %s)' %
-                (jobnumber, r2_median, regression_covar_base_name, fix_name_value_list)
-            )
-            r2_best_median = r2_median
-            TLL_best_median = TLL_median
-            state_dict_list_best_median = state_dict_list
-            regression_covar_base_name_best_median = regression_covar_base_name
-            fix_name_value_list_best_median = fix_name_value_list
-        elif (r2_threshold < r2_median < r2_best_median) and (TLL_median > TLL_best_median):
-            logging.info(
-                'job %d better model found: R^2 = %f (higher TLL and R^2 threshold of %f met) (kernel = %s, fixed parameters = %s)' %
-                (jobnumber, r2_median, r2_threshold,
-                 regression_covar_base_name, fix_name_value_list)
-            )
-            r2_best_median = r2_median
-            TLL_best_median = TLL_median
-            state_dict_list_best_median = state_dict_list
-            regression_covar_base_name_best_median = regression_covar_base_name
-            fix_name_value_list_best_median = fix_name_value_list
+        for regression_covar_base_name in regression_covar_base_name_list:
+            name_constraint_list = regression_covar_base_name_parameter_dict[
+                regression_covar_base_name]
 
-        if r2_median > 0.95:
-            logging.info(
-                'job %d terminating GPi: identified a set of assumptions that yield a statistically good GP surrogate.' % jobnumber
-            )
-            state_dict = np.random.choice(
-                np.array(state_dict_list_best_median)[
-                    r2_list == np.amax(r2_list)
-                ]
-            )
-            state_dict['regression_covar_base_name'] = regression_covar_base_name_best_median
-            state_dict['fix_name_value_list'] = fix_name_value_list_best_median
+            for fix_indices in itertools.combinations(iterable=range(len(name_constraint_list)), r=depth):
 
-            torch.save(
-                state_dict, state_dict_path
-            )
-            return state_dict_path, state_dict
+                if depth == 0:
+                    fix_value_item_iterable = [[0]]
+                else:
+                    fix_value_item_iterable = itertools.product(
+                        [-2., 0., 2.], repeat=depth)
+
+                for fix_value_item_list in fix_value_item_iterable:
+                    fix_name_value_list = []
+                    for fix_index, fix_value_item in zip(fix_indices, fix_value_item_list):
+                        fix_parameter_name, fix_parameter_constraint = name_constraint_list[
+                            fix_index]
+                        fix_value = torch.tensor(fix_value_item)
+
+                        # if fix_parameter_name == 'noise':
+                        #     fix_name_value_list.append(
+                        #         (fix_parameter_name, 1e-6))
+                        # else:
+                        fix_name_value_list.append(
+                            (fix_parameter_name, fix_parameter_constraint.transform(fix_value).item()))
+
+                    for noiseless in [0, 1]:
+
+                        if noiseless:
+                            fix_name_value_list.append(('noise', 1e-6))
+
+                        r2_best_case, TLL_best_case, state_dict_best_case, regression_covar_base_name_best_case, fix_name_value_list_best_case, r2_list, TLL_list, state_dict_list = obtain_surrogate_statistics(
+                            regression_type=regression_type,
+                            data_bounds=data_bounds,
+                            regression_input_data=regression_input_data,
+                            regression_output_data=regression_output_data,
+                            kf=kf,
+                            fix_name_value_list=fix_name_value_list,
+                            regression_covar_base_name=regression_covar_base_name,
+                            r2_best_case=r2_best_case,
+                            TLL_best_case=TLL_best_case,
+                            state_dict_best_case=state_dict_best_case,
+                            regression_covar_base_name_best_case=regression_covar_base_name_best_case,
+                            fix_name_value_list_best_case=fix_name_value_list_best_case,
+                            mll_restarts=mll_restarts,
+                            test_input_data=test_input_data,
+                            test_output_data=test_output_data,
+                            r2_threshold=r2_threshold,
+                            verbose_training=verbose_training,
+                            jobnumber=jobnumber,
+                            outer_iteration=outer_iteration,
+                            outer_iterations=outer_iterations,
+                            scaler=scaler,
+                            optimization_verbose_outer_loop=optimization_verbose_outer_loop,
+                            optimization_parameters=optimization_parameters,
+                        )
+
+                        model_trial += 1
+
+                        # Calculate R^2 median statistic
+                        r2_median = np.median(r2_list)
+
+                        # Calculate TLL median statistic
+                        TLL_median = np.median(TLL_list)
+
+                        if verbose:
+                            logging.info('job %d: R^2 = %f (kernel = %s, fixed parameters = %s)' %
+                                         (jobnumber, r2_median, regression_covar_base_name, fix_name_value_list))
+
+                        if (r2_median > r2_best_median) or (r2_threshold < r2_median < r2_best_median) and (TLL_median > TLL_best_median):
+                            if (r2_median > r2_best_median):
+                                logging.info(
+                                    'job %d better model found: R^2 = %f (kernel = %s, fixed parameters = %s)' %
+                                    (jobnumber, r2_median,
+                                     regression_covar_base_name, fix_name_value_list)
+                                )
+                            else:
+                                logging.info(
+                                    'job %d better model found: R^2 = %f (higher TLL and R^2 threshold of %f met) (kernel = %s, fixed parameters = %s)' %
+                                    (jobnumber, r2_median, r2_threshold,
+                                     regression_covar_base_name, fix_name_value_list)
+                                )
+                            r2_best_median = r2_median
+                            TLL_best_median = TLL_median
+                            state_dict_list_best_median = state_dict_list
+                            regression_covar_base_name_best_median = regression_covar_base_name
+                            fix_name_value_list_best_median = fix_name_value_list
+
+                        if r2_median > 0.95:
+                            logging.info(
+                                'job %d terminating GPi: identified a set of assumptions that yield a statistically good GP surrogate.' % jobnumber
+                            )
+                            state_dict = np.random.choice(
+                                np.array(state_dict_list_best_median)[
+                                    r2_list == np.amax(r2_list)
+                                ]
+                            )
+                            state_dict['regression_covar_base_name'] = regression_covar_base_name_best_median
+                            state_dict['fix_name_value_list'] = fix_name_value_list_best_median
+
+                            torch.save(
+                                state_dict, state_dict_path
+                            )
+                            return state_dict_path, state_dict
+
+                        if model_trial >= max_models:
+
+                            # Return best (individual) case found so far
+                            logging.info(
+                                'job %d terminating GPi: max. no. of models reached (%d). Selecting best initialization found (r2 score = %f).' % (
+                                    jobnumber, max_models, r2_best_case)
+                            )
+                            state_dict_best_case['regression_covar_base_name'] = regression_covar_base_name_best_case
+                            state_dict_best_case['fix_name_value_list'] = fix_name_value_list_best_case
+
+                            torch.save(
+                                state_dict_best_case, state_dict_path
+                            )
+                            return state_dict_path, state_dict_best_case
 
     # Return best (individual) case found so far
     logging.info(
@@ -441,7 +513,7 @@ def path_to_train_data(
         regression_output_data = scaler.fit_transform(
             df[:n_h].output.values)
 
-    return state_dict_path, regression_input_data, regression_output_data
+    return state_dict_path, regression_input_data, regression_output_data, scaler
 
 
 def obtain_surrogate_statistics(
@@ -466,6 +538,9 @@ def obtain_surrogate_statistics(
     jobnumber=0,
     outer_iteration=0,
     outer_iterations=0,
+    scaler=None,
+    optimization_verbose_outer_loop=False,
+    optimization_parameters=None,
 ):
     r"""Main method of obtaining k-fold cross-validated R^2 statistics for GP surrogate model training trials.
     Args:
@@ -645,19 +720,27 @@ def obtain_surrogate_statistics(
                              observed_pred.stddev) ** 2)
         TLL = log_prob.mean().item()
 
-        if (r2 > r2_best_case):
+        if (r2 > r2_best_case) or (r2_threshold < r2 < r2_best_case) and (TLL > TLL_best_case):
             r2_best_case = r2
             TLL_best_case = TLL
-            state_dict_best_case = surrogate.model.state_dict()
+            state_dict_best_case = surrogate.model.state_dict().copy()
             regression_covar_base_name_best_case = regression_covar_base_name
-            fix_name_value_list_best_case = fix_name_value_list
+            fix_name_value_list_best_case = fix_name_value_list.copy()
 
-        elif (r2_threshold < r2 < r2_best_case) and (TLL > TLL_best_case):
-            r2_best_case = r2
-            TLL_best_case = TLL
-            state_dict_best_case = surrogate.model.state_dict()
-            regression_covar_base_name_best_case = regression_covar_base_name
-            fix_name_value_list_best_case = fix_name_value_list
+            if optimization_verbose_outer_loop and r2 < 0.95:
+                utils.plot_gpr_acquisition(
+                    dimensionality=len(data_bounds),
+                    scaler=scaler,
+                    train_data=regression_train_data,
+                    parameter=optimization_parameters,
+                    function=None,
+                    iteration=outer_iteration,
+                    samples_bounds=data_bounds,
+                    surrogate=surrogate,
+                    new_x=None,
+                    new_obj=None,
+                    acquisition=None,
+                )
 
         r2_list.append(r2)
         TLL_list.append(TLL)

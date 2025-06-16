@@ -1,0 +1,141 @@
+v15:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_aug_coeff
+    - data_initial_doe_size_hf
+    - data_initial_doe_size_lf
+    - regression_type
+    - optimization_lf_cost
+  curve_parameter_names:
+    - regression_covar_base_name
+    - regression_gp_initialization
+    - optimization_hyperparameter_selection
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold
+    - optimization_input_distance_threshold_lf
+    - optimization_budget
+    - optimization_gpi_r2_threshold
+    - optimization_gpi_n_check_factor
+    - optimization_acq_fidelity_terms
+    - optimization_fidelity_selection_control
+    - optimization_fidelity_selection_adaptive
+
+v15_sfbo_vs_mfbo:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_initial_doe_size_lf
+  curve_parameter_names:
+    - data_aug_coeff
+    - data_initial_doe_size_hf
+    - regression_type
+    - optimization_lf_cost
+    - regression_covar_base_name
+    - regression_gp_initialization
+    - optimization_hyperparameter_selection
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold
+    - optimization_input_distance_threshold_lf
+    - optimization_budget
+    - optimization_gpi_r2_threshold
+    - optimization_gpi_n_check_factor
+    - optimization_acq_fidelity_terms
+    - optimization_fidelity_selection_control
+    - optimization_fidelity_selection_adaptive
+
+v16_dimred:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_initial_doe_size_lf
+    - regression_type
+  curve_parameter_names:
+    - data_initial_doe_size_hf
+    - data_dimensionality_reduced
+    - data_reduction
+    - data_fun_seed
+    - data_sampling_type
+    - data_prescribed_sensitivity_target
+    - regression_covar_base_name
+    - regression_gp_initialization
+    - optimization_hyperparameter_selection
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold
+    - optimization_input_distance_threshold_lf
+    - optimization_budget
+    - optimization_gpi_r2_threshold
+    - optimization_gpi_n_check_factor
+    - optimization_acq_fidelity_terms
+    - optimization_fidelity_selection_control
+    - optimization_fidelity_selection_adaptive
+
+v16_dimred_reduced:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_initial_doe_size_lf
+    - regression_type
+    - data_dimensionality_reduced
+  curve_parameter_names:
+    - data_initial_doe_size_hf
+    - data_reduction
+    - data_fun_seed
+    - data_sampling_type
+    - data_prescribed_sensitivity_target
+    - regression_covar_base_name
+    - regression_gp_initialization
+    - optimization_hyperparameter_selection
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold
+    - optimization_input_distance_threshold_lf
+    - optimization_budget
+    - optimization_gpi_r2_threshold
+    - optimization_gpi_n_check_factor
+    - optimization_acq_fidelity_terms
+    - optimization_fidelity_selection_control
+    - optimization_fidelity_selection_adaptive
+
+v16:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_initial_doe_size_hf
+    - data_initial_doe_size_lf
+    - regression_type
+  curve_parameter_names:
+    - data_dimensionality_reduced
+    - data_reduction
+    - data_fun_seed
+    - data_sampling_type
+    - data_prescribed_sensitivity_target
+    - regression_covar_base_name
+    - regression_gp_initialization
+    - optimization_hyperparameter_selection
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold
+    - optimization_input_distance_threshold_lf
+    - optimization_budget
+    - optimization_gpi_r2_threshold
+    - optimization_gpi_n_check_factor
+    - optimization_acq_fidelity_terms
+    - optimization_fidelity_selection_control
+    - optimization_fidelity_selection_adaptive
+
+v17:
+  fig_parameter_names:
+    - data_dimensionality
+    - data_fun_name
+    - data_initial_doe_size_hf
+    - data_initial_doe_size_lf
+    - data_target_corr
+    - data_lf_cost
+    - data_fun_seed
+    - data_sampling_type
+    - regression_type
+    - optimization_budget
+    - optimization_iterations
+  curve_parameter_names:
+    - regression_covar_base_name
+    - optimization_acquisition_type
+    - optimization_input_distance_threshold_programming

@@ -3,7 +3,7 @@ import os
 import time
 import gpytorch
 from matplotlib import pyplot as plt
-from mfb.utils import plot_mll
+from mfb.utils import plot_mll_legacy
 from sklearn.preprocessing import StandardScaler
 import torch
 import f3dasm
@@ -297,8 +297,8 @@ def benchmark_gpr_function(
     )
 
     if visualize_mll:
-        plot_mll(model=surrogate.model, train_x=regressor.train_x,
-                 train_y_scaled=regressor.train_y, regression_type=regression_type)
+        plot_mll_legacy(model=surrogate.model, train_x=regressor.train_x,
+                        train_y_scaled=regressor.train_y, regression_type=regression_type)
 
     with torch.no_grad(), gpytorch.settings.fast_pred_var():
         observed_pred = surrogate.predict(test_x=test_x)
@@ -422,26 +422,26 @@ def benchmark_gpr_function(
 if __name__ == "__main__":
 
     for regression_type in [
-        'Sogpr',
+        # 'Sogpr',
         'MultitaskGPR',
-        'Cokgj',
+        # 'Cokgj',
     ]:
         for regression_covar_base_name in [
             'RBFKernel',
-            'MaternKernel',
-            'RQKernel',
+            # 'MaternKernel',
+            # 'RQKernel',
         ]:
 
             design = f3dasm.Design(
                 dict_input={
-                    'data_dimensionality': 1,
-                    'data_fun_name': 'AlpineN2',
+                    'data_dimensionality': 3,
+                    'data_fun_name': 'Sphere',
                     'data_aug_type': 'noise',
                     'data_aug_coeff': 0.8,
-                    'data_training_size_lf': 32,
-                    'data_training_size_hf': 8,
+                    'data_training_size_lf': 64,
+                    'data_training_size_hf': 256,
                     'data_seed': 0,
-                    'data_sampling_method': 'sobol_qr',
+                    'data_sampling_method': 'ssa',
                     'regression_seed': 0,
                     'regression_type': regression_type,
                     'regression_covar_base_name': regression_covar_base_name,
@@ -466,7 +466,7 @@ if __name__ == "__main__":
                 # data_initial_regional=True,
                 # hf_aug_coeff=.65,
                 # verbose_training=True,
-                visualize_gpr=True,
+                # visualize_gpr=True,
                 # visualize_mll=True,
             )
             logging.info(design.output_data)

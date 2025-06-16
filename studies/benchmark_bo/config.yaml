@@ -4,7 +4,7 @@ defaults:
 function_name_categories: [
   # "Ackley",
   # "AlpineN1",
-  # "AlpineN2",
+  "AlpineN2",
   # "Brown", # Convex
   # "DixonPrice", # Convex
   # "Exponential", # Convex
@@ -26,7 +26,7 @@ function_name_categories: [
   # "Shubert",
   # "ShubertN3",
   # "ShubertN4",
-  "Sphere", # Convex
+  # "Sphere", # Convex
   # "StyblinskiTang",
   # "Thevenot",
   # "XinSheYangN2",
@@ -39,8 +39,8 @@ dimensionality_categories: [
   # "2",
   # "3",
   # "4",
-  # "5",
-  "6",
+  "5",
+  # "6",
 ]
 
 data_seed_categories: [
@@ -64,7 +64,7 @@ aug_type_categories: [
 aug_coefficient_categories: [
   # "0.1",
   "0.8",
-  # "1.0",
+  "1.0",
 ]
 
 hf_aug_coefficient_categories: [
@@ -78,15 +78,15 @@ lf_cost_categories: [
   "0.25",
   # "0.5",
   # "0.7",
-  # "1.0"
+  "1.0"
 ]
 
 data_initial_doe_size_hf_categories: [
   # "8",
   # "16",
-  "32",
+  # "32",
   # "64",
-  # "128",
+  "128",
   # "256",
 ]
 
@@ -102,16 +102,16 @@ regression_seed_categories : [
 ]
 
 regression_type_categories: [
-  # "Sogpr",
+  "Sogpr",
   # "Cokgj",
-  "MultitaskGPR",
+  # "MultitaskGPR",
   # "Cokgd",
 ]
 
 regression_covar_base_name_categories: [
-  # "RBFKernel",
+  "RBFKernel",
   "MaternKernel",
-  # "RQKernel",
+  "RQKernel",
   # "adaptive", # not part of this experiment yet
 ]
 
@@ -126,17 +126,17 @@ regression_mll_restarts_categories: [
 
 optimization_acquisition_type_categories: [
   # "ProbabilityOfImprovement",
-  # "LogProbabilityOfImprovement",
+  "LogProbabilityOfImprovement",
   # "ExpectedImprovement",
   "LogExpectedImprovement",
-  # "UpperConfidenceBound",
+  "UpperConfidenceBound",
   "adaptive",
 ]
 
 optimization_hyperparameter_selection_categories: [
   "fixed",
   "multinomial",
-  # "random",
+  "random",
   # "scheduling",
 ]
 
